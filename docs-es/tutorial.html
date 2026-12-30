@@ -23,7 +23,7 @@ pre{margin:0;padding:14px;background:var(--code);color:var(--codeink);overflow:a
 .foot{display:flex;flex-wrap:wrap;gap:20px;align-items:center;border-top:1px solid var(--line);margin-top:20px;padding-top:14px;font-size:14px}.foot input[type=number]{width:80px}
 @media(max-width:860px){.wrap{display:block}nav{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}main{padding:20px 14px 60px}section{padding:16px}dl{display:block}dd{margin:0 0 10px}}
 </style></head><body><div class="wrap">
-<nav aria-label="Pasos"><b>Pasos</b><div id="nav"><a href="#mapa">La idea completa</a><a href="#tiempo">Tiempo</a><a href="#paquetes">Prerrequisitos</a><a href="#prep">1. Prepara tu computadora</a><a href="#instancia">2. Crea y enciende la instancia</a><a href="#escritorio">3. Entra al escritorio</a><a href="#herramientas">4. Revisa las herramientas y abre Antigravity</a><a href="#cluster">5. Crea el clúster de minikube</a><a href="#imagen">6. Construye la calculadora y pruébala sola</a><a href="#balanceador">7. Balanceador de carga con MetalLB</a><a href="#chart">8. El chart de Helm</a><a href="#metricas">9. Prometheus y Grafana</a><a href="#argocd">10. Entrega con Argo CD</a><a href="#logs">11. Logs con Loki</a><a href="#pods">12. Satura los pods</a><a href="#nodos">13. Satura los nodos con Karpenter simulado</a><a href="#datos">14. Base de datos en su propio namespace</a><a href="#namespaces">15. Separa por namespaces</a><a href="#politicas">16. Cierra la red con NetworkPolicy</a><a href="#mesh">17. Service mesh y mapa de servicios</a><a href="#rutina">18. Rutina diaria y cierre</a><a href="#ayuda">Si algo falla</a></div><p class="mut" id="prog"></p></nav>
+<nav aria-label="Pasos"><b>Pasos</b><div id="nav"><a href="#mapa">La idea completa</a><a href="#tiempo">Tiempo</a><a href="#paquetes">Prerrequisitos</a><a href="#prep">1. Prepara tu computadora</a><a href="#instancia">2. Crea y enciende la instancia</a><a href="#escritorio">3. Entra al escritorio</a><a href="#herramientas">4. Revisa las herramientas y abre Antigravity</a><a href="#cluster">5. Crea el clúster de minikube</a><a href="#imagen">6. Construye la calculadora y pruébala sola</a><a href="#balanceador">7. Balanceador de carga con MetalLB</a><a href="#chart">8. El chart de Helm</a><a href="#metricas">9. Prometheus y Grafana</a><a href="#argocd">10. Entrega con Argo CD</a><a href="#logs">11. Logs con Loki</a><a href="#pods">12. Satura los pods</a><a href="#nodos">13. Satura los nodos con Karpenter simulado</a><a href="#datos">14. Base de datos en su propio namespace</a><a href="#namespaces">15. Separa por namespaces</a><a href="#politicas">16. Cierra la red con NetworkPolicy</a><a href="#mesh">17. Service mesh y mapa de servicios</a><a href="#rutina">18. Rutina diaria y cierre</a><a href="#fallas">19. Encuentra la falla</a><a href="#ayuda">Si algo falla</a></div><p class="mut" id="prog"></p></nav>
 <main>
 <h1>Calculadora en minikube, paso a paso</h1>
 <p>Vas a levantar la calculadora (suma, resta, multiplicación y división) en un Kubernetes dentro de una sola instancia EC2, verla escalar bajo carga, cerrar su red y dibujar su mapa de servicios. Cada paso empieza con una explicación sencilla. Copia cada bloque con su botón, ejecútalo y comprueba el resultado antes de seguir.</p>
@@ -51,8 +51,8 @@ pre{margin:0;padding:14px;background:var(--code);color:var(--codeink);overflow:a
 <tr><td>Service mesh</td><td>Meseros con identificación y sobre cerrado</td><td>Cifra, identifica y mide</td></tr></tbody></table></div>
 <p><b>El camino de una suma:</b> tu navegador o <code>curl</code> → MetalLB → Traefik → Service <code>add</code> → un pod de suma → PostgreSQL.</p></section>
 <section id="tiempo"><h2>Cuánto tiempo toma</h2>
-<p><b>Unas 10 horas de trabajo tuyo</b>, contando leer, copiar y revisar. Va bien en 6 sesiones cortas. Es una estimación: anota tu tiempo real al final de cada paso.</p>
-<div class="tbl"><table><thead><tr><th>Sesión</th><th>Pasos</th><th class="n">Estimado</th></tr></thead><tbody><tr><td>1. Entrar y tener el clúster</td><td>1 a 5</td><td class="n">1 h 30 min</td></tr><tr><td>2. La calculadora, el balanceador y las métricas</td><td>6 a 9</td><td class="n">2 h 25 min</td></tr><tr><td>3. Argo CD, logs y escalamiento de pods</td><td>10 a 12</td><td class="n">1 h 50 min</td></tr><tr><td>4. Nodos y base de datos</td><td>13 a 14</td><td class="n">1 h 35 min</td></tr><tr><td>5. Namespaces y políticas de red</td><td>15 a 16</td><td class="n">1 h 15 min</td></tr><tr><td>6. Service mesh y cierre</td><td>17 a 18</td><td class="n">1 h 10 min</td></tr><tr><td><b>Total</b></td><td></td><td class="n"><b>9 h 45 min</b></td></tr></tbody></table></div><p class="mut" id="real"></p></section>
+<p><b>Unas 11 horas de trabajo tuyo</b>, contando leer, copiar y revisar. Va bien en 7 sesiones cortas. Es una estimación: anota tu tiempo real al final de cada paso.</p>
+<div class="tbl"><table><thead><tr><th>Sesión</th><th>Pasos</th><th class="n">Estimado</th></tr></thead><tbody><tr><td>1. Entrar y tener el clúster</td><td>1 a 5</td><td class="n">1 h 30 min</td></tr><tr><td>2. La calculadora, el balanceador y las métricas</td><td>6 a 9</td><td class="n">2 h 25 min</td></tr><tr><td>3. Argo CD, logs y escalamiento de pods</td><td>10 a 12</td><td class="n">1 h 50 min</td></tr><tr><td>4. Nodos y base de datos</td><td>13 a 14</td><td class="n">1 h 35 min</td></tr><tr><td>5. Namespaces y políticas de red</td><td>15 a 16</td><td class="n">1 h 15 min</td></tr><tr><td>6. Service mesh y cierre</td><td>17 a 18</td><td class="n">1 h 10 min</td></tr><tr><td>7. Encuentra la falla</td><td>19 a 19</td><td class="n">1 h 30 min</td></tr><tr><td><b>Total</b></td><td></td><td class="n"><b>11 h 15 min</b></td></tr></tbody></table></div><p class="mut" id="real"></p></section>
 <section id="paquetes"><h2>Prerrequisitos y paquetes</h2>
 <h3>En tu computadora</h3><div class="tbl"><table><tbody>
 <tr><td>AWS CLI v2</td><td>Encender la instancia y abrir los túneles</td></tr><tr><td>Session Manager plugin</td><td>Entrar sin puertos abiertos. Necesita AWS CLI</td></tr><tr><td>Escritorio remoto</td><td>Ver el escritorio. En Windows ya viene</td></tr><tr><td>Cuentas</td><td>Perfil SSO de AWS dev, GitHub y una cuenta de Google para Antigravity</td></tr></tbody></table></div>
@@ -1225,6 +1225,46 @@ sudo shutdown -h now</pre></div>
 <div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Confirma que quedó apagada</b><button type="button">Copiar</button></div>
 <pre tabindex="0">aws ec2 describe-instances --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --instance-ids <span data-v="instance">ID_DE_LA_INSTANCIA</span> --query "Reservations[0].Instances[0].State.Name" --output text</pre></div>
 <div class="box"><b>Comprueba:</b> Dice <code>stopped</code>. Apagada solo pagas el disco.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="fallas" data-step><h2>19. Encuentra la falla</h2><p class="mut">Tiempo estimado: 90 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Practicar cómo encontrar la causa cuando la aplicación deja de responder.</dd><dt>Imagínalo así</dt><dd>Un médico: primero los síntomas, después los exámenes, luego el diagnóstico y al final el tratamiento.</dd><dt>En este proyecto</dt><dd>Usa todo lo anterior: estado, eventos, logs, métricas, Argo CD y Kiali para encontrar qué cambió.</dd><dt>En las empresas</dt><dd>En una guardia, seguir la evidencia paso a paso es más rápido que probar cambios al azar.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> diagnosticar una aplicación rota con un método fijo, sin adivinar. Necesitas los pasos anteriores funcionando.</p>
+<p><b>Primero, una falla de práctica.</b> Esta la rompes tú, en un namespace aparte, para aprender el recorrido.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Crea una aplicación con un error a propósito</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl create namespace practica
+kubectl create deployment web -n practica --image=nginx:version-que-no-existe</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>1. ¿Qué está mal? Mira el estado</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get deploy,rs,pods -n practica</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>2. ¿Por qué? Lee los detalles y los eventos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl describe pod -n practica -l app=web | tail -15
+kubectl get events -n practica --sort-by=.lastTimestamp | tail</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>3. ¿Qué dice la aplicación? Lee los logs</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl logs -n practica deploy/web --tail=20</pre></div>
+<div class="box"><b>Por qué:</b> Aquí los logs no ayudan: el contenedor nunca arrancó. Eso también es una pista. Si el contenedor se reinicia, usa <code>kubectl logs POD --previous</code> para leer el intento anterior.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>4. Corrige una sola cosa y comprueba</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl set image deployment/web -n practica nginx=nginx:alpine
+kubectl rollout status deployment/web -n practica
+kubectl rollout history deployment/web -n practica</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Borra la práctica</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl delete namespace practica</pre></div>
+<h4>Por dónde empezar según el síntoma</h4>
+<div class="tbl"><table><thead><tr><th>Lo que ves</th><th>Dónde mirar primero</th></tr></thead><tbody>
+<tr><td><code>Pending</code></td><td><code>describe pod</code>: falta CPU, memoria, disco o un nodo permitido</td></tr>
+<tr><td><code>ImagePullBackOff</code></td><td>Eventos: nombre, etiqueta o permiso de la imagen</td></tr>
+<tr><td><code>CrashLoopBackOff</code></td><td><code>logs --previous</code> y el código de salida en <code>describe pod</code></td></tr>
+<tr><td><code>Running</code> pero <code>0/1</code></td><td>La sonda de <i>readiness</i> en <code>describe pod</code></td></tr>
+<tr><td>Todo <code>Running</code>, pero no responde</td><td><code>kubectl get endpointslices</code>, el Ingress, las políticas de red y Kiali</td></tr>
+<tr><td>No aparece ningún pod</td><td>Eventos del ReplicaSet y la cuota</td></tr>
+<tr><td>Tu corrección se deshace sola</td><td>Argo CD: el cambio va en Git</td></tr>
+</tbody></table></div>
+<p><b>Ahora, el simulacro.</b> Otra persona cambia una sola cosa sin decirte cuál y te entrega un reporte corto, como en una guardia real. Hay niveles: fácil, intermedio, difícil y experto. Empieza por fácil.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Confirma que todo está sano antes de empezar</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get pods -A | grep -vE 'Running|Completed'
+kubectl get applications -n argocd
+for op in add sub mul div; do curl -s -o /dev/null -w "$op %{http_code}\n" -X POST http://$LB/api/v1/$op -H 'Content-Type: application/json' -d '{"a": 10, "b": 4}'; done</pre></div>
+<div class="box"><b>Comprueba:</b> La primera lista sale vacía, salvo el encabezado; las aplicaciones dicen <code>Synced</code> y <code>Healthy</code>, y las cuatro operaciones devuelven 200.</div>
+<p>Anota mientras investigas: <b>síntoma</b>, <b>evidencia</b> (comando y lo que mostró), <b>causa</b>, <b>corrección</b> y <b>cómo evitarlo</b>. También la hora en que lo detectaste y la hora en que lo resolviste.</p>
+<div class="box hint"><b>Pista:</b> Si llevas 15 minutos sin avanzar, pide una pista. Cambia una sola cosa a la vez y comprueba después de cada cambio.</div>
 <div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
 
 <section id="ayuda"><h2>Si algo falla</h2>
