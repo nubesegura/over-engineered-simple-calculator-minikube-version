@@ -1,0 +1,18 @@
+{{- if .Values.mesh.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-mesh
+spec:
+  podSelector:
+    matchLabels: {app: postgres}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: calculator}
+          podSelector:
+            matchLabels: {app: calculator}
+      ports:
+        - {protocol: TCP, port: 15008}
+{{- end }}

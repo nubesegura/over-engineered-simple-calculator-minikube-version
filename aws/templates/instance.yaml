@@ -1,0 +1,403 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Calculator lab on minikube (dev). One t4g.large with a desktop, its own minimal network, no inbound rule,
+  entry only through Session Manager.
+
+# Stack: stk-useast2-oecalc-minikube-dev (us-east-2). Deploy with --capabilities CAPABILITY_NAMED_IAM.
+#
+# Changes that REPLACE the instance (the disk and everything in it are lost): ImageId, SubnetId, the security
+# group list, BlockDeviceMappings, AvailabilityZone, NetworkInterfaces (including the public address), the VPC or
+# subnet address ranges, or renaming the logical id.
+# Changes that STOP AND START it (data kept, new public address): UserData and InstanceType. An edited UserData is
+# not run again on an existing instance (cloud-init runs it once); run it by hand if needed.
+
+Parameters:
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Default: ami-0f25669175e4ef175
+    Description: >-
+      Ubuntu 24.04 arm64 (Canonical, 2026-12-29), us-east-2. Pinned on purpose: a new value replaces the instance.
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.80.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - {Key: Name, Value: vpc-useast2-oecalc-minikube-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.80.0.0/26
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - {Key: Name, Value: snet-useast2-oecalc-minikube-public-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - {Key: Name, Value: igw-useast2-oecalc-minikube-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - {Key: Name, Value: rtb-useast2-oecalc-minikube-public-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref RouteTable
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: sgp-useast2-oecalc-minikube-dev
+      GroupDescription: Lab instance. No inbound rule; outbound for packages, images and Session Manager.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: []
+      SecurityGroupEgress:
+        - {IpProtocol: "-1", CidrIp: 0.0.0.0/0, Description: Outbound to the Internet}
+      Tags:
+        - {Key: Name, Value: sgp-useast2-oecalc-minikube-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: iamr-useast2-oecalc-minikube-dev
+      Description: Only what Session Manager needs.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        # The managed policy can read every parameter of the account. Session Manager does not need Parameter Store.
+        - PolicyName: iamp-useast2-oecalc-minikube-deny-parameters-dev
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Deny
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                  - ssm:GetParameterHistory
+                Resource: "*"
+      Tags:
+        - {Key: Name, Value: iamr-useast2-oecalc-minikube-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: iamip-useast2-oecalc-minikube-dev
+      Roles:
+        - !Ref InstanceRole
+
+  Instance:
+    Type: AWS::EC2::Instance
+    DependsOn:
+      - DefaultRoute
+      - SubnetRouteTableAssociation
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t4g.large
+      IamInstanceProfile: !Ref InstanceProfile
+      InstanceInitiatedShutdownBehavior: stop
+      CreditSpecification:
+        CPUCredits: unlimited
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        # Public address for outbound only: there is no inbound rule, no NAT and no endpoint.
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref PublicSubnet
+          GroupSet:
+            - !Ref SecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 60
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          # First boot of the lab instance. Safe to run again: sudo bash /var/lib/cloud/instance/scripts/part-001
+          set -euo pipefail
+          exec > >(tee -a /var/log/lab-setup.log) 2>&1
+          trap 'echo "lab-setup FAILED at line $LINENO"' ERR
+          echo "lab-setup started $(date -Is)"
+          export HOME=/root DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+
+          # Nightly stop first, so a failed installation does not leave the machine on.
+          cat > /etc/systemd/system/lab-poweroff.service <<'UNIT'
+          [Unit]
+          Description=Power off the lab instance
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/bin/systemctl poweroff
+          UNIT
+          cat > /etc/systemd/system/lab-poweroff.timer <<'UNIT'
+          [Unit]
+          Description=Nightly stop at midnight in Panama
+          [Timer]
+          OnCalendar=*-*-* 00:00:00 America/Panama
+          AccuracySec=1min
+          # A start the next morning must not fire a missed stop.
+          Persistent=false
+          [Install]
+          WantedBy=timers.target
+          UNIT
+          timedatectl set-timezone America/Panama
+          systemctl daemon-reload
+          systemctl enable --now lab-poweroff.timer
+
+          if [ ! -f /swapfile ]; then
+            fallocate -l 4G /swapfile.new
+            chmod 600 /swapfile.new
+            mkswap /swapfile.new
+            mv /swapfile.new /swapfile
+          fi
+          swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+          grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+          cat > /etc/sysctl.d/90-lab.conf <<'CONF'
+          fs.inotify.max_user_watches = 524288
+          fs.inotify.max_user_instances = 8192
+          CONF
+          sysctl --system >/dev/null
+
+          cat > /etc/apt/apt.conf.d/80-lab <<'CONF'
+          Acquire::Retries "5";
+          DPkg::Lock::Timeout "600";
+          CONF
+
+          # The apt lock timeout does not cover the package lists: retry while apt-daily holds them.
+          apt_update() {
+            for _ in $(seq 60); do
+              apt-get update -o APT::Update::Error-Mode=any && return 0
+              sleep 10
+            done
+            return 1
+          }
+
+          WORK=$(mktemp -d /var/tmp/lab.XXXXXX)
+          trap 'rm -rf "$WORK"' EXIT
+
+          get() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o "$2" "$1"; }
+          # fetch URL FILE SHA256
+          fetch() {
+            get "$1" "$2"
+            echo "$3  $2" | sha256sum -c -
+          }
+          # repo_key URL FILE FINGERPRINT
+          repo_key() {
+            get "$1" "$WORK/key"
+            gpg --show-keys --with-colons "$WORK/key" | grep -q "^fpr:::::::::$3:"
+            install -m 0644 "$WORK/key" "$2"
+          }
+
+          apt_update
+          apt-get install -y ca-certificates curl gnupg
+          install -d -m 0755 /etc/apt/keyrings
+          repo_key https://download.docker.com/linux/ubuntu/gpg /etc/apt/keyrings/docker.asc \
+            9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+          repo_key https://cli.github.com/packages/githubcli-archive-keyring.gpg /etc/apt/keyrings/githubcli.gpg \
+            2C6106201985B60E6C7AC87323F3D4EA75716059
+          repo_key https://packages.mozilla.org/apt/repo-signing-key.gpg /etc/apt/keyrings/mozilla.asc \
+            35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+          ARCH=$(dpkg --print-architecture)
+          . /etc/os-release
+          echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" \
+            > /etc/apt/sources.list.d/docker.list
+          echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" \
+            > /etc/apt/sources.list.d/github-cli.list
+          echo "deb [signed-by=/etc/apt/keyrings/mozilla.asc] https://packages.mozilla.org/apt mozilla main" \
+            > /etc/apt/sources.list.d/mozilla.list
+          # Firefox from Mozilla, never the snap transitional package.
+          printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1001\n' > /etc/apt/preferences.d/mozilla
+          apt_update
+
+          DOCKER=5:29.10.2-1~ubuntu.24.04~noble
+          apt-get install -y --allow-downgrades \
+            "docker-ce=$DOCKER" "docker-ce-cli=$DOCKER" \
+            containerd.io=2.4.3-1~ubuntu.24.04~noble docker-buildx-plugin=0.39.1-1~ubuntu.24.04~noble \
+            git gh jq openssl less python3 python3-venv
+          usermod -aG docker ubuntu
+          systemctl enable --now docker
+
+          # Light desktop. No recommended packages: no display manager and no screen locker.
+          apt-get install -y --no-install-recommends \
+            xfce4 xfce4-terminal mousepad xrdp xorgxrdp xorg dbus-x11 dbus-user-session x11-xserver-utils \
+            adwaita-icon-theme librsvg2-common fonts-dejavu fonts-noto-color-emoji xdg-utils
+          # Libraries of the IDE.
+          apt-get install -y --no-install-recommends \
+            libnss3 libgtk-3-0t64 libgbm1 libasound2t64 libxkbfile1 libsecret-1-0 libnotify4 \
+            libatk-bridge2.0-0t64 libcups2t64 libxss1 libxtst6 libcurl4t64
+          apt-get install -y --allow-downgrades firefox
+
+          MK=1.39.0
+          fetch "https://github.com/kubernetes/minikube/releases/download/v$MK/minikube-linux-arm64" "$WORK/minikube" \
+            202f331cb677761c5aec81c58472d16d65707358b9f66226210be3fe3275b1c3
+          install -m 0755 "$WORK/minikube" /usr/local/bin/minikube
+          fetch https://dl.k8s.io/release/v1.37.4/bin/linux/arm64/kubectl "$WORK/kubectl" \
+            266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871
+          install -m 0755 "$WORK/kubectl" /usr/local/bin/kubectl
+          fetch https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz "$WORK/helm.tgz" \
+            4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
+          tar -xzf "$WORK/helm.tgz" -C "$WORK" --no-same-owner linux-arm64/helm
+          install -m 0755 "$WORK/linux-arm64/helm" /usr/local/bin/helm
+
+          # Antigravity IDE. The publisher gives no checksum: this one was computed when the version was pinned.
+          IDE=/opt/antigravity-ide
+          IDE_VERSION=2.10.0
+          if [ "$(cat $IDE/.version 2>/dev/null || true)" != "$IDE_VERSION" ]; then
+            fetch "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/$IDE_VERSION-5643617398816768/linux-arm/Antigravity%20IDE.tar.gz" \
+              "$WORK/ide.tgz" 78502e6ee178a341126d0836f0b7a1db8c1dbd61428ab80fdee56f48a06066a3
+            tar -xzf "$WORK/ide.tgz" -C "$WORK" --no-same-owner
+            rm -rf "$IDE"
+            mv "$WORK/Antigravity IDE" "$IDE"
+            echo "$IDE_VERSION" > "$IDE/.version"
+          fi
+          chown root:root "$IDE/chrome-sandbox"
+          chmod 4755 "$IDE/chrome-sandbox"
+          ln -sfn "$IDE/bin/antigravity-ide" /usr/local/bin/antigravity-ide
+          # Ubuntu restricts user namespaces: allow them for this program so its sandbox stays on.
+          cat > /etc/apparmor.d/antigravity-ide <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile antigravity-ide /opt/antigravity-ide/antigravity-ide flags=(unconfined) {
+            userns,
+            include if exists <local/antigravity-ide>
+          }
+          PROFILE
+          apparmor_parser -r /etc/apparmor.d/antigravity-ide
+          cat > /usr/share/applications/antigravity-ide.desktop <<'ENTRY'
+          [Desktop Entry]
+          Type=Application
+          Name=Antigravity IDE
+          Exec=/usr/local/bin/antigravity-ide %F
+          Icon=/opt/antigravity-ide/resources/app/resources/linux/code.png
+          Categories=Development;IDE;
+          Terminal=false
+          ENTRY
+          # Handler of the antigravity-ide:// links used to return from the browser sign-in.
+          cat > /usr/share/applications/antigravity-ide-url-handler.desktop <<'ENTRY'
+          [Desktop Entry]
+          Type=Application
+          Name=Antigravity IDE URL handler
+          Exec=/opt/antigravity-ide/antigravity-ide --open-url %U
+          MimeType=x-scheme-handler/antigravity-ide;
+          NoDisplay=true
+          Terminal=false
+          ENTRY
+          update-desktop-database /usr/share/applications || true
+
+          # Firefox as the default browser.
+          cat > /etc/xdg/mimeapps.list <<'CONF'
+          [Default Applications]
+          text/html=firefox.desktop
+          x-scheme-handler/http=firefox.desktop
+          x-scheme-handler/https=firefox.desktop
+          x-scheme-handler/antigravity-ide=antigravity-ide-url-handler.desktop
+          CONF
+          install -d /etc/xdg/xfce4
+          echo 'WebBrowser=firefox' > /etc/xdg/xfce4/helpers.rc
+          update-alternatives --set x-www-browser /usr/bin/firefox
+
+          # Remote desktop on 127.0.0.1 only; the owner sets the password by hand.
+          sed -i '0,/^port=.*/s##port=tcp://.:3389#' /etc/xrdp/xrdp.ini
+          sed -i 's/^AllowRootLogin=.*/AllowRootLogin=false/' /etc/xrdp/sesman.ini
+          adduser xrdp ssl-cert
+          printf '#!/bin/sh\nunset DBUS_SESSION_BUS_ADDRESS\nexec startxfce4\n' > /home/ubuntu/.xsession
+          chown ubuntu:ubuntu /home/ubuntu/.xsession
+          chmod 0755 /home/ubuntu/.xsession
+          install -d /etc/polkit-1/rules.d
+          # Avoid password pop-ups of background services inside the remote session.
+          cat > /etc/polkit-1/rules.d/49-lab-desktop.rules <<'RULES'
+          polkit.addRule(function(action, subject) {
+            if (subject.user == "ubuntu" &&
+                (action.id.indexOf("org.freedesktop.color-manager.") == 0 ||
+                 action.id == "org.freedesktop.packagekit.system-sources-refresh")) {
+              return polkit.Result.YES;
+            }
+          });
+          RULES
+          systemctl enable xrdp
+          systemctl restart xrdp-sesman xrdp
+
+          apt-get clean
+          echo "lab-setup finished $(date -Is)"
+      Tags:
+        - {Key: Name, Value: ec2-useast2-oecalc-minikube-dev}
+        - {Key: team-owner, Value: nube-segura}
+        - {Key: project-name, Value: over-engineered-calculator}
+        - {Key: app-name, Value: calc-minikube}
+        - {Key: repo-name, Value: over-engineered-simple-calculator-minikube-version}
+        - {Key: env-type, Value: dev}
+
+Outputs:
+  InstanceId:
+    Description: Id of the lab instance, used to start it and to open Session Manager.
+    Value: !Ref Instance

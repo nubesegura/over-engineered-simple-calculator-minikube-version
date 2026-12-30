@@ -1,0 +1,8 @@
+networkPolicy:
+  enabled: false
+mesh:
+  enabled: false
+
+image: postgres:18.7-alpine3.25
+storage: 1Gi
+secretName: calculator-db

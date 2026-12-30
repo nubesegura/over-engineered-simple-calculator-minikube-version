@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: calculator
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          {{- range $op := .Values.operations }}
+          - path: /api/v1/{{ $op }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $op }}
+                port: {name: http}
+          {{- end }}

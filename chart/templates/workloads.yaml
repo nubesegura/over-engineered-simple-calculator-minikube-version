@@ -1,0 +1,61 @@
+{{- range $op := .Values.operations }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $op }}
+  labels: {app: calculator, operation: {{ $op }}}
+spec:
+  # No replicas here: the HorizontalPodAutoscaler owns that number.
+  selector:
+    matchLabels: {app: calculator, operation: {{ $op }}}
+  template:
+    metadata:
+      labels: {app: calculator, operation: {{ $op }}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          args: [{{ $op }}]
+          ports:
+            - {name: http, containerPort: 8080}
+          {{- if $.Values.database.enabled }}
+          env:
+            - {name: PGHOST, value: {{ $.Values.database.host }}}
+            - {name: PGUSER, value: calculator}
+            - {name: PGDATABASE, value: calculator}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.database.secretName }}, key: password}
+          {{- end }}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $op }}
+  labels: {app: calculator, operation: {{ $op }}}
+spec:
+  selector: {app: calculator, operation: {{ $op }}}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+{{- end }}

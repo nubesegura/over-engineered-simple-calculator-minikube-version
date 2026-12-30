@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora en minikube: tutorial</title>
+<meta name="description" content="Step-by-step tutorial in Spanish to run a calculator on minikube inside one EC2 instance, with Helm, Argo CD, Prometheus, Grafana, Loki, k6 and simulated Karpenter nodes. Each step has commands with a copy button, a check and a time estimate, and progress is kept in the browser.">
+<style>
+:root{--bg:#f7f8f7;--card:#fff;--ink:#1c2622;--mut:#5b6964;--line:#d8dfdb;--acc:#0b6b57;--accbg:#e3f1ec;--code:#17211e;--codeink:#e4ece8;--pc:#8a4b08;--hint:#fdf4e1}
+@media(prefers-color-scheme:dark){:root{--bg:#121816;--card:#1a2220;--ink:#e3eae7;--mut:#9aa9a3;--line:#2e3a36;--acc:#5cc7ab;--accbg:#1c342d;--code:#0b100e;--codeink:#dbe5e1;--pc:#e6ae6c;--hint:#2e2817}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1200px;margin:auto}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line);font-size:14px}
+nav a{display:block;padding:6px 8px;color:var(--ink);text-decoration:none;border-radius:6px}nav a:hover{background:var(--accbg)}nav a.done{color:var(--mut)}nav a.done::after{content:" ✓";color:var(--acc);font-weight:700}
+main{padding:32px 36px 90px;max-width:860px}h1{line-height:1.2;margin:0 0 8px;font-size:30px}h2{font-size:22px;margin:0 0 4px;line-height:1.3}h3{font-size:18px;margin:32px 0 8px}h4{margin:24px 0 4px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px;margin:24px 0;scroll-margin-top:12px}
+.mut{color:var(--mut);font-size:14px}.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.cmd{margin:16px 0;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;font-size:14px;background:var(--accbg)}.bar b{flex:1 1 130px;min-width:0;font-weight:600}
+.tag{white-space:nowrap;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--acc)}.tag.pc{color:var(--pc)}
+button{font:inherit;font-size:13px;border:1px solid var(--acc);background:var(--card);color:var(--acc);border-radius:6px;padding:4px 12px;cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+pre{margin:0;padding:14px;background:var(--code);color:var(--codeink);overflow:auto;max-height:420px;font:13px/1.55 ui-monospace,Consolas,monospace}code{font:.9em ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.box{padding:10px 14px;border-radius:8px;margin:14px 0;background:var(--accbg)}.box.hint{background:var(--hint)}
+.ctx{border:1px solid var(--line);border-radius:8px;padding:4px 18px 12px;margin:16px 0}.ctx h3{margin:12px 0 4px}dl{margin:0;display:grid;grid-template-columns:135px minmax(0,1fr);gap:8px 14px}dt{font-weight:600;color:var(--acc)}dd{margin:0}
+.file summary{cursor:pointer}.file summary b{font-weight:400}.fbar{display:flex;justify-content:flex-end;padding:8px 12px}
+.fields{display:flex;flex-wrap:wrap;gap:16px}.fields label{flex:1 1 240px;font-size:14px}input[type=text],input[type=number]{font:inherit;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.foot{display:flex;flex-wrap:wrap;gap:20px;align-items:center;border-top:1px solid var(--line);margin-top:20px;padding-top:14px;font-size:14px}.foot input[type=number]{width:80px}
+@media(max-width:860px){.wrap{display:block}nav{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}main{padding:20px 14px 60px}section{padding:16px}dl{display:block}dd{margin:0 0 10px}}
+</style></head><body><div class="wrap">
+<nav aria-label="Pasos"><b>Pasos</b><div id="nav"><a href="#mapa">La idea completa</a><a href="#tiempo">Tiempo</a><a href="#paquetes">Prerrequisitos</a><a href="#prep">1. Prepara tu computadora</a><a href="#instancia">2. Crea y enciende la instancia</a><a href="#escritorio">3. Entra al escritorio</a><a href="#herramientas">4. Revisa las herramientas y abre Antigravity</a><a href="#cluster">5. Crea el clúster de minikube</a><a href="#imagen">6. Construye la calculadora y pruébala sola</a><a href="#balanceador">7. Balanceador de carga con MetalLB</a><a href="#chart">8. El chart de Helm</a><a href="#metricas">9. Prometheus y Grafana</a><a href="#argocd">10. Entrega con Argo CD</a><a href="#logs">11. Logs con Loki</a><a href="#pods">12. Satura los pods</a><a href="#nodos">13. Satura los nodos con Karpenter simulado</a><a href="#datos">14. Base de datos en su propio namespace</a><a href="#namespaces">15. Separa por namespaces</a><a href="#politicas">16. Cierra la red con NetworkPolicy</a><a href="#mesh">17. Service mesh y mapa de servicios</a><a href="#rutina">18. Rutina diaria y cierre</a><a href="#ayuda">Si algo falla</a></div><p class="mut" id="prog"></p></nav>
+<main>
+<h1>Calculadora en minikube, paso a paso</h1>
+<p>Vas a levantar la calculadora (suma, resta, multiplicación y división) en un Kubernetes dentro de una sola instancia EC2, verla escalar bajo carga, cerrar su red y dibujar su mapa de servicios. Cada paso empieza con una explicación sencilla. Copia cada bloque con su botón, ejecútalo y comprueba el resultado antes de seguir.</p>
+<p class="mut">Versión del 2026-12-30. Los archivos de Helm y Kubernetes se validaron sin clúster; los pasos completos todavía no se han corrido en la instancia.</p>
+<section><h2>Tus datos</h2><p class="mut">Se guardan solo en este navegador y completan los comandos.</p>
+<div class="fields"><label>Perfil de AWS<input type="text" id="v-profile" placeholder="mi-perfil-dev" autocomplete="off"></label><label>ID de la instancia<input type="text" id="v-instance" placeholder="i-..." autocomplete="off"></label></div>
+<p><b>Dónde se ejecuta cada bloque:</b> <span class="tag pc">TU PC</span> en tu computadora, <span class="tag">INSTANCIA</span> en la terminal del escritorio de Linux.</p><p><b>Los archivos ya están hechos</b> en el repositorio. Los bloques <span class="tag">ARCHIVO LISTO</span> se abren para leerlos; no tienes que copiarlos. Cuando un comando genera una plantilla de ejemplo, la creas tú y luego la reemplazas con la versión del proyecto.</p></section>
+<section id="mapa"><h2>La idea completa en un minuto</h2>
+<p>Piensa en un restaurante. Cada pieza de Kubernetes tiene un papel ahí, y usaremos la misma comparación en todos los pasos.</p>
+<div class="tbl"><table><thead><tr><th>Pieza</th><th>En el restaurante</th><th>Qué hace</th></tr></thead><tbody>
+<tr><td>Clúster y nodo</td><td>El restaurante y su cocina</td><td>Donde corre todo</td></tr>
+<tr><td>Pod</td><td>Un cocinero</td><td>Corre una copia de una operación</td></tr>
+<tr><td>Deployment</td><td>La regla de cuántos cocineros hay</td><td>Reemplaza los que fallan</td></tr>
+<tr><td>Service</td><td>El nombre de la estación</td><td>Reparte entre los pods</td></tr>
+<tr><td>MetalLB y Traefik</td><td>La dirección y el anfitrión</td><td>Reciben y dirigen cada petición</td></tr>
+<tr><td>Helm</td><td>La receta</td><td>Describe qué instalar</td></tr>
+<tr><td>Argo CD</td><td>El supervisor con el libro de recetas</td><td>Mantiene el clúster igual a Git</td></tr>
+<tr><td>Prometheus y Grafana</td><td>Quien mide y la pizarra</td><td>Números y gráficas</td></tr>
+<tr><td>Loki</td><td>La bitácora</td><td>Logs</td></tr>
+<tr><td>HPA</td><td>Llamar más cocineros</td><td>Escala los pods</td></tr>
+<tr><td>Karpenter</td><td>Alquilar otra cocina</td><td>Escala los nodos</td></tr>
+<tr><td>Volumen persistente</td><td>La despensa</td><td>Guarda los datos</td></tr>
+<tr><td>Namespace</td><td>Las áreas del local</td><td>Separa y limita</td></tr>
+<tr><td>NetworkPolicy</td><td>Las cerraduras internas</td><td>Decide quién habla con quién</td></tr>
+<tr><td>Service mesh</td><td>Meseros con identificación y sobre cerrado</td><td>Cifra, identifica y mide</td></tr></tbody></table></div>
+<p><b>El camino de una suma:</b> tu navegador o <code>curl</code> → MetalLB → Traefik → Service <code>add</code> → un pod de suma → PostgreSQL.</p></section>
+<section id="tiempo"><h2>Cuánto tiempo toma</h2>
+<p><b>Unas 10 horas de trabajo tuyo</b>, contando leer, copiar y revisar. Va bien en 6 sesiones cortas. Es una estimación: anota tu tiempo real al final de cada paso.</p>
+<div class="tbl"><table><thead><tr><th>Sesión</th><th>Pasos</th><th class="n">Estimado</th></tr></thead><tbody><tr><td>1. Entrar y tener el clúster</td><td>1 a 5</td><td class="n">1 h 30 min</td></tr><tr><td>2. La calculadora, el balanceador y las métricas</td><td>6 a 9</td><td class="n">2 h 25 min</td></tr><tr><td>3. Argo CD, logs y escalamiento de pods</td><td>10 a 12</td><td class="n">1 h 50 min</td></tr><tr><td>4. Nodos y base de datos</td><td>13 a 14</td><td class="n">1 h 35 min</td></tr><tr><td>5. Namespaces y políticas de red</td><td>15 a 16</td><td class="n">1 h 15 min</td></tr><tr><td>6. Service mesh y cierre</td><td>17 a 18</td><td class="n">1 h 10 min</td></tr><tr><td><b>Total</b></td><td></td><td class="n"><b>9 h 45 min</b></td></tr></tbody></table></div><p class="mut" id="real"></p></section>
+<section id="paquetes"><h2>Prerrequisitos y paquetes</h2>
+<h3>En tu computadora</h3><div class="tbl"><table><tbody>
+<tr><td>AWS CLI v2</td><td>Encender la instancia y abrir los túneles</td></tr><tr><td>Session Manager plugin</td><td>Entrar sin puertos abiertos. Necesita AWS CLI</td></tr><tr><td>Escritorio remoto</td><td>Ver el escritorio. En Windows ya viene</td></tr><tr><td>Cuentas</td><td>Perfil SSO de AWS dev, GitHub y una cuenta de Google para Antigravity</td></tr></tbody></table></div>
+<h3>En la instancia (vienen instalados)</h3><div class="tbl"><table><thead><tr><th>Paquete</th><th>Para qué</th><th>Necesita</th></tr></thead><tbody>
+<tr><td>Ubuntu 24.04 ARM, Xfce y xrdp</td><td>Sistema y escritorio ligero</td><td></td></tr>
+<tr><td>Firefox</td><td>Abrir Grafana y Argo CD en localhost</td><td>Escritorio</td></tr>
+<tr><td>Docker</td><td>minikube corre dentro de un contenedor</td><td></td></tr>
+<tr><td>minikube 1.39.0</td><td>El clúster</td><td>Docker</td></tr>
+<tr><td>kubectl 1.37</td><td>Hablar con el clúster</td><td>minikube</td></tr>
+<tr><td>Helm 4.3.3</td><td>Instalar charts</td><td>kubectl</td></tr>
+<tr><td>Python 3 y venv</td><td>Probar o ajustar el código de la calculadora</td><td></td></tr>
+<tr><td>git, gh, jq, curl, openssl</td><td>Repositorio, pruebas y contraseñas</td><td></td></tr>
+<tr><td>Antigravity IDE 2.10.0 (ARM64)</td><td>Editar charts y manifiestos</td><td>Escritorio, cuenta de Google</td></tr></tbody></table></div>
+<h3>En el clúster (los instalas tú)</h3><div class="tbl"><table><thead><tr><th>Componente</th><th>Para qué</th><th>Necesita</th></tr></thead><tbody>
+<tr><td>metrics-server</td><td>Da el uso de CPU a HPA</td><td>minikube</td></tr>
+<tr><td>kindnet (viene con minikube)</td><td>Red que aplica las NetworkPolicy</td><td>Crear el clúster con <code>--cni=kindnet</code></td></tr>
+<tr><td>MetalLB 0.16.2</td><td>Da una IP a los servicios LoadBalancer</td><td>Helm</td></tr>
+<tr><td>Traefik, chart 43.4.0</td><td>Entrada única a las cuatro operaciones</td><td>MetalLB</td></tr>
+<tr><td>kube-prometheus-stack 96.14.0</td><td>Prometheus y Grafana</td><td>Helm</td></tr>
+<tr><td>Argo CD 3.6.7, chart 10.21.1</td><td>Entrega desde Git</td><td>Repositorio en GitHub</td></tr>
+<tr><td>Loki, chart 22.8.1, y Alloy, chart 1.17.0</td><td>Guardar y recoger logs</td><td>Grafana</td></tr>
+<tr><td>k6 2.4.0</td><td>Generar la carga</td><td>Traefik</td></tr>
+<tr><td>KWOK 0.8.0 y Karpenter 1.16.0</td><td>Nodos simulados y quién los crea</td><td>Docker, para compilar la imagen</td></tr>
+<tr><td>Istio 1.32.2 (ambient)</td><td>Service mesh: cifra e identifica el tráfico</td><td>NetworkPolicy ajustadas, memoria libre</td></tr>
+<tr><td>Kiali 2.36.1</td><td>Mapa de servicios</td><td>Istio y Prometheus</td></tr>
+<tr><td>Python 3.14, en la imagen</td><td>Corre la calculadora</td><td>El código de <code>src/</code></td></tr>
+<tr><td>PostgreSQL 18.7</td><td>Guardar los cálculos en disco</td><td>Volumen de minikube</td></tr></tbody></table></div></section>
+<section id="prep" data-step><h2>1. Prepara tu computadora</h2><p class="mut">Tiempo estimado: 15 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Session Manager es la forma de AWS para entrar a un servidor sin abrir puertos a Internet.</dd><dt>Imagínalo así</dt><dd>La llave del local. Entras por la puerta de empleados con tu identificación, no por una ventana abierta.</dd><dt>En este proyecto</dt><dd>Es tu única entrada a la instancia, para la terminal y para el escritorio.</dd><dt>En las empresas</dt><dd>Reemplaza a los servidores de salto y al puerto 22 abierto.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> poder entrar a la instancia sin abrir puertos a Internet.</p>
+<p>Escribe arriba tu perfil de AWS. Los comandos de esta página se completan solos.</p>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Comprueba las herramientas</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws --version
+session-manager-plugin --version</pre></div>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Inicia sesión y confirma que estás en la cuenta de dev</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws sso login --profile <span data-v="profile">mi-perfil-dev</span>
+aws sts get-caller-identity --profile <span data-v="profile">mi-perfil-dev</span> --query Arn --output text</pre></div>
+<p>También necesitas un cliente de escritorio remoto. En Windows ya viene: <b>Conexión a Escritorio remoto</b> (<code>mstsc</code>).</p>
+<div class="box"><b>Comprueba:</b> Los dos primeros comandos muestran una versión y el último muestra tu rol de dev.</div>
+<div class="box hint"><b>Pista:</b> Si falta <code>session-manager-plugin</code>, instálalo desde la documentación de AWS Systems Manager y abre una terminal nueva.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="instancia" data-step><h2>2. Crea y enciende la instancia</h2><p class="mut">Tiempo estimado: 15 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Una instancia EC2 es una computadora alquilada en AWS. Pagas las horas encendida y el disco siempre.</dd><dt>Imagínalo así</dt><dd>El local donde vas a montar el restaurante. De noche se apaga la luz para no gastar.</dd><dt>En este proyecto</dt><dd>Todo vive aquí dentro: el clúster, las herramientas y la base de datos.</dd><dt>En las empresas</dt><dd>Los clústeres reales usan muchas instancias. Tú usarás una y simularás el resto.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> tener la <code>t4g.large</code> encendida. Se crea una sola vez con CloudFormation (el comando está en el README); después solo la enciendes y la usas.</p>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Busca el ID de la instancia y pégalo arriba</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws cloudformation describe-stacks --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --stack-name stk-useast2-oecalc-minikube-dev --query "Stacks[0].Outputs[?OutputKey=='InstanceId'].OutputValue" --output text</pre></div>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Enciéndela (cada día que quieras practicar)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws ec2 start-instances --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --instance-ids <span data-v="instance">ID_DE_LA_INSTANCIA</span>
+aws ec2 wait instance-status-ok --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --instance-ids <span data-v="instance">ID_DE_LA_INSTANCIA</span></pre></div>
+<div class="box"><b>Comprueba:</b> El segundo comando termina sin error. Puede tardar unos minutos.</div>
+<div class="box hint"><b>Pista:</b> La instancia se apaga sola a las 12:00 de la noche, hora de Panamá. Si la enciendes después de esa hora, sigue encendida hasta la medianoche siguiente.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="escritorio" data-step><h2>3. Entra al escritorio</h2><p class="mut">Tiempo estimado: 20 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Un túnel lleva la pantalla de Linux hasta tu computadora, cifrada.</dd><dt>Imagínalo así</dt><dd>Entrar al local y sentarte en la oficina del gerente, desde donde ves todas las pantallas.</dd><dt>En este proyecto</dt><dd>Desde este escritorio abrirás Grafana, Argo CD y Kiali en localhost.</dd><dt>En las empresas</dt><dd>Es común que las pantallas internas solo se puedan ver desde la red de la empresa.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> ver el escritorio de Linux en tu pantalla.</p>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Abre una terminal en la instancia</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws ssm start-session --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --target <span data-v="instance">ID_DE_LA_INSTANCIA</span></pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Espera a que termine la instalación inicial y pon una contraseña (solo la primera vez)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cloud-init status --wait
+sudo passwd ubuntu
+exit</pre></div>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Abre el túnel del escritorio y deja esta terminal abierta</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws ssm start-session --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --target <span data-v="instance">ID_DE_LA_INSTANCIA</span> --document-name AWS-StartPortForwardingSession --parameters portNumber=3389,localPortNumber=13389</pre></div>
+<p>Abre el escritorio remoto, conéctate a <code>localhost:13389</code> y entra con el usuario <code>ubuntu</code> y tu contraseña.</p>
+<div class="box"><b>Comprueba:</b> Ves el escritorio. Desde aquí, los comandos con la etiqueta <b>INSTANCIA</b> van en la terminal del escritorio.</div>
+<div class="box hint"><b>Pista:</b> Pantalla negra: cierra la sesión remota, espera unos segundos y vuelve a entrar. No abras dos sesiones a la vez.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="herramientas" data-step><h2>4. Revisa las herramientas y abre Antigravity</h2><p class="mut">Tiempo estimado: 20 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Son los programas con los que das órdenes: <code>kubectl</code> habla con Kubernetes, <code>helm</code> instala paquetes y <code>git</code> guarda los cambios.</dd><dt>Imagínalo así</dt><dd>Tus utensilios y tu cuaderno de recetas. Los revisas antes de abrir.</dd><dt>En este proyecto</dt><dd>Todo lo que hagas pasa por ellos. En Antigravity editas las recetas.</dd><dt>En las empresas</dt><dd>Son las mismas herramientas del trabajo diario con Kubernetes.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> confirmar lo instalado y tener el repositorio abierto en el editor.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Versiones y memoria libre</b><button type="button">Copiar</button></div>
+<pre tabindex="0">docker version --format '{{.Server.Version}}'
+minikube version --short
+kubectl version --client
+helm version --short
+python3 --version
+free -h</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Entra a GitHub y clona el repositorio</b><button type="button">Copiar</button></div>
+<pre tabindex="0">gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+gh repo clone nubesegura/over-engineered-simple-calculator-minikube-version ~/calc
+cd ~/calc</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Configura tu autor de Git con el correo privado de GitHub</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+git config user.name "$(gh api user --jq .login)"
+git config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+git config user.email</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Abre el proyecto en Antigravity</b><button type="button">Copiar</button></div>
+<pre tabindex="0">antigravity-ide ~/calc</pre></div>
+<div class="box"><b>Comprueba:</b> Antigravity muestra la carpeta <code>calc</code> y el correo termina en <code>users.noreply.github.com</code>.</div>
+<div class="box hint"><b>Pista:</b> Antigravity usa bastante memoria. Ciérralo cuando hagas las pruebas de carga.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="cluster" data-step><h2>5. Crea el clúster de minikube</h2><p class="mut">Tiempo estimado: 20 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd><b>Kubernetes</b> recibe lo que quieres (“tres copias de esto”) y se encarga de mantenerlo así. Un <b>clúster</b> es el conjunto, un <b>nodo</b> es una máquina y un <b>pod</b> es la unidad más pequeña que corre.</dd><dt>Imagínalo así</dt><dd>El clúster es el restaurante, el nodo es la cocina, el pod es un cocinero y Kubernetes es el gerente: si un cocinero falta, pone otro.</dd><dt>En este proyecto</dt><dd>minikube arma ese restaurante completo dentro de tu instancia, con una sola cocina.</dd><dt>En las empresas</dt><dd>En AWS usarían EKS, con varios nodos en varias zonas.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> un Kubernetes de un nodo con medición de CPU y memoria.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Crea el clúster</b><button type="button">Copiar</button></div>
+<pre tabindex="0">minikube start --driver=docker --cpus=2 --memory=5000mb --cni=kindnet --kubernetes-version=v1.37.0
+minikube addons enable metrics-server</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Míralo</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get nodes -o wide
+kubectl get pods -A
+kubectl describe node minikube | grep -A8 'Allocated resources'</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Cuánto usa (espera un minuto después de crear el clúster)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl top node
+free -h</pre></div>
+<div class="box"><b>Comprueba:</b> El nodo aparece <code>Ready</code> y <code>kubectl top node</code> muestra números. Anota la memoria: es nuestro punto de partida.</div>
+<div class="box"><b>Por qué:</b> <code>--cni=kindnet</code> instala una red que respeta las NetworkPolicy. Con la red por defecto se crean sin error, pero no bloquean nada.</div>
+<div class="box"><b>Por qué:</b> <code>Allocated resources</code> suma lo que los pods <b>reservan</b> (requests), no lo que usan. Kubernetes decide si un pod cabe con esa suma.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="imagen" data-step><h2>6. Construye la calculadora y pruébala sola</h2><p class="mut">Tiempo estimado: 30 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Una <b>imagen</b> empaqueta el programa con todo lo que necesita. Un <b>contenedor</b> es esa imagen funcionando.</dd><dt>Imagínalo así</dt><dd>La imagen es el manual completo de un cocinero. Con el mismo manual puedes formar cocineros idénticos.</dd><dt>En este proyecto</dt><dd>Hay una imagen para las cuatro operaciones; al arrancar le dices si le toca sumar, restar, multiplicar o dividir.</dd><dt>En las empresas</dt><dd>Las imágenes se guardan en un registro, como ECR. Aquí se quedan dentro de minikube.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> crear la imagen dentro de minikube y correr una sola operación, sin Helm todavía.</p>
+<p>El código está en <code>src/</code>. Es una sola imagen; el argumento (<code>add</code>, <code>sub</code>, <code>mul</code> o <code>div</code>) decide qué operación atiende.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Construye la imagen</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+minikube image build -t calculator:0.1.0 src
+minikube image ls | grep calculator</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Corre la suma</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl run suma --image=calculator:0.1.0 --image-pull-policy=IfNotPresent --port=8080 -- add
+kubectl wait --for=condition=Ready pod/suma --timeout=60s
+kubectl port-forward pod/suma 8081:8080</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>En otra terminal, haz una suma y borra el pod</b><button type="button">Copiar</button></div>
+<pre tabindex="0">curl -s -X POST localhost:8081/api/v1/add -H 'Content-Type: application/json' -d '{"a": "0.1", "b": "0.2"}'
+echo
+kubectl delete pod suma</pre></div>
+<div class="box"><b>Comprueba:</b> La respuesta trae <code>"result": "0.3"</code>.</div>
+<div class="box"><b>Por qué:</b> La cuenta es decimal exacta. Con números de punto flotante verías 0.30000000000000004.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="balanceador" data-step><h2>7. Balanceador de carga con MetalLB</h2><p class="mut">Tiempo estimado: 30 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Un <b>balanceador</b> da una sola dirección de entrada y reparte las visitas. Un <b>Ingress</b> decide a dónde va cada una según la ruta.</dd><dt>Imagínalo así</dt><dd>MetalLB es la dirección en la puerta del restaurante. Traefik es el anfitrión: pregunta qué quieres y te lleva a la estación correcta.</dd><dt>En este proyecto</dt><dd>Es la única entrada a la calculadora: <code>/add</code> va a la suma y <code>/div</code> a la división.</dd><dt>En las empresas</dt><dd>En AWS ese papel lo hace un ALB, como en la versión k8s de este proyecto.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> que un servicio <code>LoadBalancer</code> reciba una IP propia. En AWS la da un balanceador; aquí la da MetalLB, con IP que solo existen dentro de la instancia.</p>
+<p>Hay dos niveles: <b>MetalLB</b> entrega la IP y <b>Traefik</b> decide por la ruta a qué operación va cada petición (el papel del ALB). Después, cada <code>Service</code> reparte entre sus pods.</p>
+<details class="cmd file" data-file="platform/metallb.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/metallb.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">frrk8s: {enabled: false}
+controller:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+speaker:
+  # minikube marks its only node as excluded from load balancers; announce the address anyway.
+  ignoreExcludeLB: true
+  frr: {enabled: false}
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala MetalLB</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install metallb metallb --repo https://metallb.github.io/metallb --version 0.16.2 \
+  -n metallb-system --create-namespace -f platform/metallb.yaml --wait</pre></div>
+<details class="cmd file" data-file="platform/metallb-pool.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/metallb-pool.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0"># 192.168.49 is the usual network of minikube with Docker; the tutorial replaces it when yours is different.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: lab
+  namespace: metallb-system
+spec:
+  addresses: [192.168.49.200-192.168.49.210]
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: lab
+  namespace: metallb-system
+spec:
+  ipAddressPools: [lab]</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Dale un rango de IP de la red de minikube</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+RED=$(minikube ip | cut -d. -f1-3); echo "Red: $RED"
+sed "s/192\.168\.49/$RED/g" platform/metallb-pool.yaml | kubectl apply -f -</pre></div>
+<details class="cmd file" data-file="platform/traefik.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/traefik.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">service:
+  spec: {type: LoadBalancer}
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {memory: 128Mi}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Traefik como LoadBalancer</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install traefik traefik --repo https://traefik.github.io/charts --version 43.4.0 \
+  -n traefik --create-namespace -f platform/traefik.yaml --wait
+kubectl get svc -n traefik</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Guarda la IP para los demás pasos y pruébala</b><button type="button">Copiar</button></div>
+<pre tabindex="0">echo 'export LB=$(kubectl get svc traefik -n traefik -o jsonpath="{.status.loadBalancer.ingress[0].ip}")' &gt;&gt; ~/.bashrc
+source ~/.bashrc
+echo "Balanceador: $LB"
+curl -s -o /dev/null -w '%{http_code}\n' http://$LB/</pre></div>
+<div class="box"><b>Comprueba:</b> <code>EXTERNAL-IP</code> muestra una IP y <code>curl</code> devuelve 404. Es correcto: Traefik responde, pero todavía no tiene rutas.</div>
+<div class="box hint"><b>Pista:</b> Si <code>EXTERNAL-IP</code> dice <code>pending</code>, MetalLB no tiene rango. Revisa <code>kubectl get ipaddresspool -n metallb-system</code>.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="chart" data-step><h2>8. El chart de Helm</h2><p class="mut">Tiempo estimado: 45 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd><b>Helm</b> convierte plantillas y valores en los archivos que Kubernetes entiende. Un <b>Deployment</b> mantiene los pods vivos y un <b>Service</b> les da un nombre fijo.</dd><dt>Imagínalo así</dt><dd>El chart es la receta y <code>values.yaml</code> son las cantidades. El Deployment dice cuántos cocineros debe haber. El Service es el nombre de la estación: pides en “Sumas” sin saber qué cocinero está de turno.</dd><dt>En este proyecto</dt><dd>Una sola receta crea las cuatro operaciones.</dd><dt>En las empresas</dt><dd>Con el mismo chart y distintos valores se despliega en dev y en prod.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> una sola plantilla que crea las cuatro operaciones, con sus servicios, rutas y autoescalado. Es la misma idea del chart de la versión k8s, más corta.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Primero genera un chart de ejemplo y mira qué crea Helm</b><button type="button">Copiar</button></div>
+<pre tabindex="0">mkdir -p ~/practica &amp;&amp; cd ~/practica
+helm create calculator
+find calculator -type f
+less calculator/templates/deployment.yaml</pre></div>
+<p>Helm crea una plantilla para <b>una</b> aplicación genérica. Nosotros necesitamos cuatro operaciones con la misma plantilla. Esta es la versión del proyecto:</p>
+<details class="cmd file" data-file="chart/Chart.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/Chart.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: v2
+name: calculator
+description: Calculator lab on minikube
+type: application
+version: 0.1.0
+appVersion: "0.1.0"</pre></details>
+<details class="cmd file" data-file="chart/values.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/values.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0"># Features are off at the start. Each step of the tutorial turns one on.
+metrics:
+  enabled: false
+limits:
+  enabled: false
+database:
+  enabled: false
+  host: postgres.calculator-data.svc
+  secretName: calculator-db
+networkPolicy:
+  enabled: false
+mesh:
+  enabled: false
+
+image:
+  repository: calculator
+  tag: "0.1.0"
+operations: [add, sub, mul, div]
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 100m, memory: 128Mi}
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 4
+  cpuTargetUtilization: 50
+  scaleDownStabilizationSeconds: 60</pre></details>
+<details class="cmd file" data-file="chart/templates/workloads.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/workloads.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- range $op := .Values.operations }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $op }}
+  labels: {app: calculator, operation: {{ $op }}}
+spec:
+  # No replicas here: the HorizontalPodAutoscaler owns that number.
+  selector:
+    matchLabels: {app: calculator, operation: {{ $op }}}
+  template:
+    metadata:
+      labels: {app: calculator, operation: {{ $op }}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          args: [{{ $op }}]
+          ports:
+            - {name: http, containerPort: 8080}
+          {{- if $.Values.database.enabled }}
+          env:
+            - {name: PGHOST, value: {{ $.Values.database.host }}}
+            - {name: PGUSER, value: calculator}
+            - {name: PGDATABASE, value: calculator}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.database.secretName }}, key: password}
+          {{- end }}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $op }}
+  labels: {app: calculator, operation: {{ $op }}}
+spec:
+  selector: {app: calculator, operation: {{ $op }}}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+{{- end }}</pre></details>
+<details class="cmd file" data-file="chart/templates/hpa.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/hpa.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- range $op := .Values.operations }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $op }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $op }}}
+  minReplicas: {{ $.Values.autoscaling.minReplicas }}
+  maxReplicas: {{ $.Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $.Values.autoscaling.cpuTargetUtilization }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: {{ $.Values.autoscaling.scaleDownStabilizationSeconds }}
+{{- end }}</pre></details>
+<details class="cmd file" data-file="chart/templates/ingress.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/ingress.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: calculator
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          {{- range $op := .Values.operations }}
+          - path: /api/v1/{{ $op }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $op }}
+                port: {name: http}
+          {{- end }}</pre></details>
+<details class="cmd file" data-file="chart/templates/servicemonitor.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/servicemonitor.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.metrics.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: calculator
+spec:
+  selector:
+    matchLabels: {app: calculator}
+  endpoints:
+    - {port: http, path: /metrics, interval: 15s}
+{{- end }}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Reemplaza el ejemplo con la versión del proyecto y compara</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/practica
+rm -rf calculator/templates calculator/charts
+cp -r ~/calc/chart/. calculator/
+diff -r -x .helmignore calculator ~/calc/chart &amp;&amp; echo "Iguales"</pre></div>
+<div class="box"><b>Por qué:</b> En <code>values.yaml</code> hay varias funciones en <code>enabled: false</code>. En cada paso enciendes una.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Genera también un Deployment y un Ingress de ejemplo, sin crearlos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl create deployment demo --image=nginx --dry-run=client -o yaml
+kubectl create ingress demo --class=traefik --rule="/api/v1/add=add:80" --dry-run=client -o yaml</pre></div>
+<div class="box"><b>Por qué:</b> <code>--dry-run=client -o yaml</code> imprime la plantilla sin crear nada. Es la forma más rápida de empezar un manifiesto; compáralo con el del chart.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Revisa el chart y luego instálalo a mano</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm lint chart
+helm template calculator chart | less
+helm upgrade --install calculator chart -n calculator --create-namespace --wait
+kubectl get deploy,svc,hpa,ingress -n calculator</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Prueba las cuatro operaciones por el balanceador</b><button type="button">Copiar</button></div>
+<pre tabindex="0">for op in add sub mul div; do
+  curl -s -X POST http://$LB/api/v1/$op -H 'Content-Type: application/json' -d '{"a": 10, "b": 4}'; echo
+done
+curl -s -X POST http://$LB/api/v1/div -H 'Content-Type: application/json' -d '{"a": 1, "b": 0}'; echo</pre></div>
+<div class="box"><b>Comprueba:</b> Ves 14, 6, 40 y 2.5, y la división entre cero devuelve un error claro.</div>
+<div class="box hint"><b>Pista:</b> En <code>helm template | less</code>, busca con <code>/kind: Service</code> y sal con <code>q</code>.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="metricas" data-step><h2>9. Prometheus y Grafana</h2><p class="mut">Tiempo estimado: 40 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd><b>Prometheus</b> pregunta cada pocos segundos cómo está cada pod y guarda los números. <b>Grafana</b> los dibuja.</dd><dt>Imagínalo así</dt><dd>Prometheus recorre la cocina anotando temperaturas y pedidos por minuto. Grafana es la pizarra donde el gerente lo ve de un vistazo.</dd><dt>En este proyecto</dt><dd>Aquí verás subir la CPU y aparecer las réplicas nuevas.</dd><dt>En las empresas</dt><dd>Es una de las combinaciones más usadas. Sobre estos números se montan las alertas.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> ver CPU, memoria y réplicas en gráficas.</p>
+<details class="cmd file" data-file="platform/monitoring.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/monitoring.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">alertmanager: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+prometheusOperator:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 192Mi}
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    scrapeInterval: 30s
+    # Read the ServiceMonitors and PodMonitors of every release, not only of this one.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 50m, memory: 400Mi}
+      limits: {memory: 900Mi}
+grafana:
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 384Mi}
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc:3100
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 64Mi}
+  # Never on the simulated nodes: nothing really runs there.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - {key: karpenter.sh/nodepool, operator: DoesNotExist}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Prometheus y Grafana con valores ligeros</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install monitoring kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
+  --version 96.14.0 -n monitoring --create-namespace -f platform/monitoring.yaml --wait --timeout 10m</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Activa las métricas de la calculadora</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+sed -i '/^metrics:/{n;s/false/true/}' chart/values.yaml
+grep -A1 '^metrics:' chart/values.yaml
+helm upgrade calculator chart -n calculator</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Contraseña de Grafana (usuario admin)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get secret -n monitoring monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Abre Grafana y deja la terminal abierta</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80</pre></div>
+<p>En el navegador del escritorio abre <code>http://localhost:3000</code>. Mira el tablero <b>Kubernetes / Compute Resources / Namespace (Pods)</b> con el namespace <code>calculator</code>.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Consultas para pegar en Explore, una por una</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kube_horizontalpodautoscaler_status_current_replicas{namespace="calculator"}
+sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="calculator", container="api"}[2m]))
+sum by (operation, status) (rate(calculator_requests_total[1m]))</pre></div>
+<div class="box"><b>Comprueba:</b> Ves cuatro líneas de réplicas, una por operación.</div>
+<div class="box"><b>Por qué:</b> Prometheus pregunta a cada pod por <code>/metrics</code>. El <code>ServiceMonitor</code> le dice a quién preguntar.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="argocd" data-step><h2>10. Entrega con Argo CD</h2><p class="mut">Tiempo estimado: 40 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd><b>GitOps</b> significa que lo que está en Git es la verdad. <b>Argo CD</b> compara Git con el clúster y corrige las diferencias.</dd><dt>Imagínalo así</dt><dd>Un supervisor con el libro oficial de recetas. Si alguien cambia un plato por su cuenta, lo devuelve a como dice el libro.</dd><dt>En este proyecto</dt><dd>Desde este paso ya no instalas la calculadora a mano: haces push y Argo CD la actualiza.</dd><dt>En las empresas</dt><dd>Permite saber quién cambió qué y volver atrás con un commit.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> que Git mande. Cambias el chart, haces push y Argo CD actualiza el clúster.</p>
+<details class="cmd file" data-file="platform/argocd.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/argocd.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">dex: {enabled: false}
+notifications: {enabled: false}
+applicationSet: {replicas: 0}
+controller:
+  resources:
+    requests: {cpu: 25m, memory: 256Mi}
+    limits: {memory: 640Mi}
+repoServer:
+  resources:
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 384Mi}
+server:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 192Mi}
+redis:
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 64Mi}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Argo CD sin lo que no usamos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.21.1 \
+  -n argocd --create-namespace -f platform/argocd.yaml --wait --timeout 10m</pre></div>
+<details class="cmd file" data-file="gitops/calculator.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>gitops/calculator.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: calculator
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nubesegura/over-engineered-simple-calculator-minikube-version.git
+    targetRevision: main
+    path: chart
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: calculator
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=true]</pre></details>
+<p>El repositorio es <b>público</b>. Antes de subir algo, revisa que no haya contraseñas, correos ni números de cuenta.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Revisa lo que vas a subir (solo el cambio de metrics)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+git add chart
+git status --short
+git diff --cached</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Súbelo</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+git commit -m "Turn on the calculator metrics"
+git push origin HEAD:main</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Quita la instalación manual y entrega el control a Argo CD</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm uninstall calculator -n calculator
+kubectl apply -f gitops/calculator.yaml
+kubectl get application -n argocd -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Contraseña de Argo CD (usuario admin)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get secret -n argocd argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Abre Argo CD y deja la terminal abierta</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl port-forward -n argocd svc/argocd-server 8080:443</pre></div>
+<p>Abre <code>https://localhost:8080</code>. El navegador avisa del certificado porque es local; acéptalo solo aquí.</p>
+<p><b>Reto:</b> en Antigravity cambia <code>maxReplicas</code> de 4 a 5 en <code>chart/values.yaml</code>, haz commit y push, y mira cómo cambia en Argo CD. Tarda hasta unos 3 minutos, o pulsa <b>Refresh</b>. Después regrésalo a 4.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Reto 2: cambia algo a mano y mira cómo Argo CD lo devuelve</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl delete service add -n calculator
+kubectl get service -n calculator -w</pre></div>
+<div class="box"><b>Comprueba:</b> La aplicación aparece <b>Synced</b> y <b>Healthy</b>, y el servicio borrado vuelve solo.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="logs" data-step><h2>11. Logs con Loki</h2><p class="mut">Tiempo estimado: 30 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Las métricas dicen <b>cuánto</b>; los logs dicen <b>qué pasó</b>. <b>Alloy</b> los recoge y <b>Loki</b> los guarda.</dd><dt>Imagínalo así</dt><dd>La bitácora de la cocina. La pizarra dice que hubo más errores; la bitácora dice cuál pedido falló y por qué.</dd><dt>En este proyecto</dt><dd>Reúne los logs de todos los pods, incluso de los que ya no existen.</dd><dt>En las empresas</dt><dd>Es lo primero que se revisa en un incidente. Otras opciones comunes son CloudWatch y Elasticsearch.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> buscar los logs de todos los pods desde Grafana. Loki los guarda; Alloy los recoge.</p>
+<details class="cmd file" data-file="platform/loki.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/loki.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">deploymentMode: Monolithic
+loki:
+  auth_enabled: false
+  commonConfig: {replication_factor: 1}
+  storage: {type: filesystem}
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: {prefix: index_, period: 24h}
+  limits_config: {retention_period: 72h}
+  compactor: {retention_enabled: true, delete_request_store: filesystem}
+singleBinary:
+  replicas: 1
+  persistence: {size: 5Gi}
+  resources:
+    requests: {cpu: 25m, memory: 192Mi}
+    limits: {memory: 512Mi}
+write: {replicas: 0}
+read: {replicas: 0}
+backend: {replicas: 0}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+gateway: {enabled: false}
+lokiCanary: {enabled: false}
+test: {enabled: false}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Loki en modo simple</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install loki loki --repo https://grafana-community.github.io/helm-charts --version 22.8.1 \
+  -n monitoring -f platform/loki.yaml --wait --timeout 10m</pre></div>
+<details class="cmd file" data-file="platform/alloy.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>platform/alloy.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">controller: {type: deployment, replicas: 1}
+alloy:
+  resources:
+    requests: {cpu: 20m, memory: 96Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        // The pods of the simulated nodes write no logs.
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "demo-nodes"
+          action        = "drop"
+        }
+      }
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.local.receiver]
+      }
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Alloy, el recolector</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+helm upgrade --install alloy alloy --repo https://grafana.github.io/helm-charts --version 1.17.0 \
+  -n monitoring -f platform/alloy.yaml --wait</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>En Grafana, Explore, fuente Loki, pega esta consulta</b><button type="button">Copiar</button></div>
+<pre tabindex="0">{namespace="calculator"}</pre></div>
+<div class="box"><b>Comprueba:</b> Haz algunas operaciones y aparecen sus logs en segundos.</div>
+<div class="box hint"><b>Pista:</b> Mide la memoria otra vez con <code>free -h</code> y <code>kubectl top pods -A --sort-by=memory</code>. Aquí sabremos si los 8 GB alcanzan.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="pods" data-step><h2>12. Satura los pods</h2><p class="mut">Tiempo estimado: 40 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>El <b>HPA</b> (autoescalado horizontal de pods) agrega copias cuando sube el uso y las quita cuando baja.</dd><dt>Imagínalo así</dt><dd>Llega un bus de turistas. El gerente llama a más cocineros para la estación llena y los manda a casa cuando se vacía.</dd><dt>En este proyecto</dt><dd>k6 hace de turistas. Verás crecer solo la operación que recibe la carga.</dd><dt>En las empresas</dt><dd>Así se atiende una hora pico sin pagar todo el día por la capacidad máxima.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> ver el escalamiento horizontal de pods. Cierra Antigravity antes para liberar memoria.</p>
+<details class="cmd file" data-file="load/k6.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>load/k6.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-script
+  namespace: load
+data:
+  test.js: |
+    import http from 'k6/http';
+    import { sleep } from 'k6';
+    const ops = __ENV.OPS.split(',');
+    export const options = {
+      stages: [
+        { duration: '1m', target: 10 },
+        { duration: '4m', target: 30 },
+        { duration: '30s', target: 0 },
+      ],
+    };
+    export default function () {
+      const op = ops[Math.floor(Math.random() * ops.length)];
+      http.post(`http://traefik.traefik.svc/api/v1/${op}`, JSON.stringify({ a: 10, b: 4 }),
+        { headers: { 'Content-Type': 'application/json' } });
+      sleep(0.05);
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6
+  namespace: load
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: [run, /scripts/test.js]
+          env:
+            - {name: OPS, value: add}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          volumeMounts:
+            - {name: script, mountPath: /scripts}
+      volumes:
+        - name: script
+          configMap: {name: k6-script}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Crea el namespace del generador de carga</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+kubectl create namespace load</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 1: observa</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get hpa,pods -n calculator -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 2: carga solo la suma</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+kubectl delete job k6 -n load --ignore-not-found
+kubectl apply -f load/k6.yaml</pre></div>
+<div class="box"><b>Comprueba:</b> La suma pasa de 1 a varias réplicas; las otras tres no cambian. Un par de minutos después de terminar, vuelve a 1.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Mientras hay varias réplicas: mira cómo se reparten las peticiones</b><button type="button">Copiar</button></div>
+<pre tabindex="0">for i in $(seq 40); do curl -s -D - -o /dev/null -X POST http://$LB/api/v1/add -H 'Content-Type: application/json' -d '{"a": 1, "b": 1}' | grep -i '^x-pod'; done | sort | uniq -c</pre></div>
+<div class="box"><b>Comprueba:</b> Cada línea es un pod distinto con las peticiones que atendió. Repítelo cuando quede una sola réplica.</div>
+<h4>Ahora llena el nodo real</h4>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Carga las cuatro operaciones a la vez</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+kubectl delete job k6 -n load --ignore-not-found
+sed 's/value: add}/value: "add,sub,mul,div"}/' load/k6.yaml | kubectl apply -f -
+kubectl get pods -n calculator -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>¿Por qué un pod queda en Pending?</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get pods -n calculator --field-selector=status.phase=Pending
+kubectl get events -n calculator --sort-by=.lastTimestamp | tail
+kubectl describe node minikube | grep -A8 'Allocated resources'</pre></div>
+<div class="box"><b>Comprueba:</b> Si la CPU reservada llega al 100 %, verás pods <code>Pending</code> con <code>Insufficient cpu</code>. Si no aparece ninguno, sube <code>maxReplicas</code> por Git y repite.</div>
+<div class="box"><b>Por qué:</b> HPA agrega pods, pero no nodos. Para eso está Karpenter, en el paso siguiente.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="nodos" data-step><h2>13. Satura los nodos con Karpenter simulado</h2><p class="mut">Tiempo estimado: 50 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Cuando ya no caben más pods, hacen falta más máquinas. <b>Karpenter</b> las crea y las quita solo.</dd><dt>Imagínalo así</dt><dd>Ya no caben más cocineros en la cocina. Karpenter alquila otra y la devuelve cuando sobra espacio.</dd><dt>En este proyecto</dt><dd>Los nodos son simulados: verás las decisiones reales de Karpenter sin pagar más instancias. Son cocinas de cartón, así que ahí no se cocina de verdad.</dd><dt>En las empresas</dt><dd>En EKS, Karpenter crea instancias EC2 reales en uno o dos minutos.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> ver a Karpenter crear y quitar nodos. Los nodos son simulados (KWOK): aparecen en Kubernetes, pero <b>no ejecutan contenedores</b>. Por eso la calculadora nunca va ahí.</p>
+<details class="cmd file" data-file="nodes/kwok.Dockerfile"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>nodes/kwok.Dockerfile</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">FROM golang:1.26-trixie AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -p 2 -trimpath -ldflags="-s -w" -o /karpenter ./kwok
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /karpenter /karpenter
+ENTRYPOINT ["/karpenter"]</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Descarga Karpenter y construye su versión simulada</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~ &amp;&amp; git clone --depth 1 --branch v1.16.0 https://github.com/kubernetes-sigs/karpenter.git
+cd ~/karpenter
+minikube stop
+docker build -f ~/calc/nodes/kwok.Dockerfile -t karpenter-kwok:1.16.0 .
+minikube start
+minikube image load karpenter-kwok:1.16.0</pre></div>
+<p>Paramos minikube un momento porque compilar necesita mucha memoria. Los datos no se pierden.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala el simulador de nodos y Karpenter</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/karpenter
+CPU_RESOURCES=50m MEMORY_RESOURCES=256Mi ./hack/install-kwok.sh
+kubectl apply -f kwok/charts/crds
+helm upgrade --install karpenter kwok/charts -n kube-system --skip-crds \
+  --set controller.image.repository=karpenter-kwok --set controller.image.tag=1.16.0 \
+  --set controller.resources.requests.cpu=25m --set controller.resources.requests.memory=128Mi \
+  --set controller.resources.limits.memory=512Mi --wait</pre></div>
+<details class="cmd file" data-file="nodes/nodepool.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>nodes/nodepool.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: karpenter.kwok.sh/v1alpha1
+kind: KWOKNodeClass
+metadata:
+  name: simulated
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: simulated
+spec:
+  template:
+    spec:
+      # Only pods that accept this mark can use the simulated nodes.
+      taints:
+        - {key: simulated, value: "true", effect: NoSchedule}
+      requirements:
+        - {key: karpenter.kwok.sh/instance-cpu, operator: In, values: ["2", "4"]}
+        - {key: karpenter.sh/capacity-type, operator: In, values: [on-demand]}
+        - {key: kubernetes.io/os, operator: In, values: [linux]}
+      nodeClassRef: {group: karpenter.kwok.sh, kind: KWOKNodeClass, name: simulated}
+  limits: {cpu: 20}
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s</pre></details>
+<details class="cmd file" data-file="nodes/filler.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>nodes/filler.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filler
+  namespace: demo-nodes
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: filler}
+  template:
+    metadata:
+      labels: {app: filler}
+    spec:
+      tolerations:
+        - {key: simulated, operator: Equal, value: "true", effect: NoSchedule}
+      nodeSelector: {karpenter.sh/nodepool: simulated}
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: {cpu: "1", memory: 256Mi}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Define qué nodos puede crear y la carga de demostración</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+kubectl create namespace demo-nodes
+kubectl apply -f nodes/</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 1: observa los nodos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get nodes -L karpenter.sh/nodepool,node.kubernetes.io/instance-type -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 2: pide más de lo que cabe, y luego quítalo</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl scale deployment filler -n demo-nodes --replicas=6
+sleep 60
+kubectl get pods -n demo-nodes -o wide
+kubectl get nodeclaims
+kubectl scale deployment filler -n demo-nodes --replicas=0</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Comprueba que la calculadora sigue en el nodo real</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get pods -n calculator -o custom-columns=POD:.metadata.name,NODO:.spec.nodeName</pre></div>
+<div class="box"><b>Comprueba:</b> Aparecen nodos nuevos en segundos y desaparecen después de quitar la carga. Todos los pods de la calculadora están en <code>minikube</code>.</div>
+<div class="box hint"><b>Pista:</b> Para ver qué decide Karpenter: <code>kubectl logs -n kube-system deploy/karpenter --tail=30</code>.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="datos" data-step><h2>14. Base de datos en su propio namespace</h2><p class="mut">Tiempo estimado: 45 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Los pods son desechables. Lo que deba quedarse va en un <b>volumen persistente</b>. Un <b>StatefulSet</b> es como un Deployment para programas con datos.</dd><dt>Imagínalo así</dt><dd>El cocinero cambia de turno, pero la despensa se queda en su lugar con todo adentro.</dd><dt>En este proyecto</dt><dd>PostgreSQL guarda cada operación. Borrarás su pod y verás que los datos siguen.</dd><dt>En las empresas</dt><dd>Muchas empresas prefieren una base administrada, como RDS, fuera del clúster. Aquí practicas cómo funciona por dentro.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> guardar cada operación en PostgreSQL, en un namespace separado, y comprobar que sobrevive a un reinicio.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Crea el namespace y la contraseña dentro del clúster, nunca en Git</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl create namespace calculator-data
+CLAVE=$(openssl rand -hex 24)
+for ns in calculator calculator-data; do kubectl create secret generic calculator-db -n $ns --from-literal=password="$CLAVE"; done
+unset CLAVE</pre></div>
+<div class="box"><b>Por qué:</b> Un Secret solo se puede leer desde su propio namespace. Por eso va en los dos: la base lo usa al crearse y la calculadora para conectarse.</div>
+<details class="cmd file" data-file="database/values.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>database/values.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">networkPolicy:
+  enabled: false
+mesh:
+  enabled: false
+
+image: postgres:18.7-alpine3.25
+storage: 1Gi
+secretName: calculator-db</pre></details>
+<details class="cmd file" data-file="database/templates/postgres.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>database/templates/postgres.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS calculations (
+      id uuid PRIMARY KEY,
+      operation text NOT NULL,
+      operand_a numeric NOT NULL,
+      operand_b numeric NOT NULL,
+      result numeric NOT NULL,
+      occurred_at timestamptz NOT NULL DEFAULT now()
+    );
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector: {app: postgres}
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: {{ .Values.image }}
+          env:
+            - {name: POSTGRES_USER, value: calculator}
+            - {name: POSTGRES_DB, value: calculator}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.secretName }}, key: password}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, calculator, -h, 127.0.0.1]}
+          resources:
+            requests: {cpu: 25m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            # PostgreSQL 18 images keep the data in a folder below this path.
+            - {name: data, mountPath: /var/lib/postgresql}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: {{ .Values.storage }}}</pre></details>
+<details class="cmd file" data-file="gitops/database.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>gitops/database.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: database
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nubesegura/over-engineered-simple-calculator-minikube-version.git
+    targetRevision: main
+    path: database
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: calculator-data
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Enciende la base de datos en la calculadora</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+sed -i '/^database:/{n;s/false/true/}' chart/values.yaml
+helm lint chart
+git add chart &amp;&amp; git diff --cached</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Súbelo y crea la segunda aplicación de Argo CD</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+git commit -m "Store the calculations in PostgreSQL"
+git push origin HEAD:main
+kubectl apply -f gitops/database.yaml
+kubectl get pods -n calculator-data -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Haz unas operaciones y mira la tabla</b><button type="button">Copiar</button></div>
+<pre tabindex="0">for i in 1 2 3; do curl -s -X POST http://$LB/api/v1/add -H 'Content-Type: application/json' -d "{\"a\": $i, \"b\": 1}"; echo; done
+kubectl exec -n calculator-data postgres-0 -- psql -U calculator -c 'SELECT operation, operand_a, operand_b, result FROM calculations ORDER BY occurred_at DESC LIMIT 5'</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Borra el pod y comprueba que los datos siguen</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl delete pod postgres-0 -n calculator-data
+kubectl wait --for=condition=Ready pod/postgres-0 -n calculator-data --timeout=120s
+kubectl exec -n calculator-data postgres-0 -- psql -U calculator -c 'SELECT count(*) FROM calculations'
+kubectl get pvc -n calculator-data</pre></div>
+<div class="box hint"><b>Pista:</b> Si la tabla sale vacía, Argo CD todavía no aplicó el cambio en la calculadora. Míralo en su pantalla y repite las operaciones.</div>
+<div class="box"><b>Comprueba:</b> La cuenta es la misma antes y después de borrar el pod.</div>
+<div class="box"><b>Por qué:</b> El pod es desechable; el volumen (PVC) no. Los datos solo se pierden con <code>minikube delete</code>, si borras el PVC o si se elimina la instancia.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="namespaces" data-step><h2>15. Separa por namespaces</h2><p class="mut">Tiempo estimado: 30 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Un <b>namespace</b> divide el clúster en áreas con sus propios nombres, permisos y límites.</dd><dt>Imagínalo así</dt><dd>Las áreas del restaurante: cocina, bodega y oficina. Cada una con su gente y su presupuesto.</dd><dt>En este proyecto</dt><dd>La calculadora y la base de datos ya viven separadas. Ahora les pones límites para que una no deje sin recursos a las demás.</dd><dt>En las empresas</dt><dd>Se usan para separar equipos, aplicaciones o ambientes en un mismo clúster.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> que cada namespace tenga su límite y sus reglas. Así se separan equipos o ambientes en un mismo clúster.</p>
+<div class="tbl"><table><thead><tr><th>Namespace</th><th>Qué vive ahí</th></tr></thead><tbody><tr><td>calculator</td><td>Las cuatro operaciones</td></tr><tr><td>calculator-data</td><td>PostgreSQL</td></tr><tr><td>metallb-system, traefik</td><td>Balanceador y entrada</td></tr><tr><td>monitoring, argocd</td><td>Observabilidad y entrega</td></tr><tr><td>load, demo-nodes</td><td>Pruebas de carga</td></tr></tbody></table></div>
+<details class="cmd file" data-file="chart/templates/limits.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/limits.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.limits.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: calculator
+spec:
+  hard: {pods: "24", requests.cpu: 1200m, requests.memory: 2Gi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: calculator
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 25m, memory: 32Mi}
+      default: {cpu: 100m, memory: 64Mi}
+      max: {cpu: 500m, memory: 512Mi}
+{{- end }}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Genera una cuota de ejemplo y compárala con la del proyecto</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl create quota demo --hard=pods=24,requests.cpu=1200m --dry-run=client -o yaml</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Enciende la cuota y el tope por contenedor</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+sed -i '/^limits:/{n;s/false/true/}' chart/values.yaml
+helm lint chart
+git add chart &amp;&amp; git commit -m "Limit the calculator namespace" &amp;&amp; git push origin HEAD:main</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Exige pods seguros en ese namespace</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl label namespace calculator pod-security.kubernetes.io/enforce=restricted
+kubectl run intruso -n calculator --image=busybox:1.37 -- sleep 60</pre></div>
+<div class="box"><b>Comprueba:</b> El último comando falla con <code>violates PodSecurity "restricted"</code>. La calculadora sí cumple y sigue corriendo.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Mira cuánto de la cuota se usa (Argo CD tarda hasta unos 3 minutos en crearla)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl describe resourcequota -n calculator</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>¿Un namespace aísla la red? Pruébalo desde otro</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl run prueba -n load --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- -T 3 http://add.calculator/health
+kubectl run prueba -n load --rm -i --restart=Never --image=busybox:1.37 -- nc -zv -w 3 postgres.calculator-data 5432</pre></div>
+<div class="box hint"><b>Pista:</b> Si <code>describe resourcequota</code> sale vacío, pulsa <b>Refresh</b> en Argo CD y repite.</div>
+<div class="box"><b>Comprueba:</b> Los dos responden. Un namespace separa nombres, permisos y cuotas, pero <b>no la red</b>. Eso lo hace el paso siguiente.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="politicas" data-step><h2>16. Cierra la red con NetworkPolicy</h2><p class="mut">Tiempo estimado: 45 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Por defecto, cualquier pod puede hablar con cualquier otro. Una <b>NetworkPolicy</b> dice quién puede hablar con quién.</dd><dt>Imagínalo así</dt><dd>Cerraduras en las puertas internas. A la bodega solo entra la cocina, aunque el cliente ya esté dentro del restaurante.</dd><dt>En este proyecto</dt><dd>Si alguien toma el control de otro pod, no puede llegar a la base de datos.</dd><dt>En las empresas</dt><dd>Es un control habitual en auditorías: bloquear todo y abrir solo lo necesario.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> bloquear todo y abrir solo lo necesario: Traefik y Prometheus entran a la calculadora, y solo la calculadora entra a la base de datos.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Primero, bloquea todo en la calculadora (a mano, para verlo fallar)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl apply -n calculator -f - &lt;&lt;'EOF'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: temp-deny-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+EOF
+sleep 5
+curl -s -m 5 -X POST http://$LB/api/v1/add -H 'Content-Type: application/json' -d '{"a": 1, "b": 1}' || echo "Bloqueado"</pre></div>
+<div class="box"><b>Comprueba:</b> La petición ya no obtiene un resultado. Si todavía responde 2, espera dos minutos y repite: una conexión que ya estaba abierta puede seguir viva. Si aun así responde, revisa que creaste el clúster con <code>--cni=kindnet</code>.</div>
+<details class="cmd file" data-file="chart/templates/networkpolicy.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/networkpolicy.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.networkPolicy.enabled }}
+# Nothing enters or leaves unless another rule allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-calculator
+spec:
+  podSelector:
+    matchLabels: {app: calculator}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [traefik, monitoring]
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: calculator-data}
+          podSelector:
+            matchLabels: {app: postgres}
+      ports:
+        - {protocol: TCP, port: 5432}
+{{- end }}</pre></details>
+<details class="cmd file" data-file="database/templates/networkpolicy.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>database/templates/networkpolicy.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.networkPolicy.enabled }}
+# Only the calculator pods reach the database; the database starts no connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: calculator}
+          podSelector:
+            matchLabels: {app: calculator}
+      ports:
+        - {protocol: TCP, port: 5432}
+{{- end }}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Enciende las reglas de la calculadora y de la base de datos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+sed -i '/^networkPolicy:/{n;s/false/true/}' chart/values.yaml database/values.yaml
+helm lint chart database
+git add chart database &amp;&amp; git commit -m "Close the network of the calculator and its database" &amp;&amp; git push origin HEAD:main
+kubectl get networkpolicy -A -w</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Cuando aparezcan default-deny, allow-calculator y postgres, quita la temporal y prueba lo permitido</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl delete networkpolicy temp-deny-all -n calculator
+curl -s -X POST http://$LB/api/v1/add -H 'Content-Type: application/json' -d '{"a": 1, "b": 1}'; echo</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Repite las pruebas desde otro namespace: ahora deben fallar</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl run prueba -n load --rm -i --restart=Never --image=busybox:1.37 -- wget -qO- -T 3 http://add.calculator/health
+kubectl run prueba -n load --rm -i --restart=Never --image=busybox:1.37 -- nc -zv -w 3 postgres.calculator-data 5432</pre></div>
+<div class="box"><b>Comprueba:</b> La suma responde por el balanceador, las dos pruebas desde <code>load</code> terminan en <code>timed out</code> y Grafana sigue recibiendo métricas.</div>
+<div class="box"><b>Por qué:</b> En una regla, <code>namespaceSelector</code> y <code>podSelector</code> en el mismo guion significan “las dos cosas a la vez”. En guiones separados significan “cualquiera de las dos”, y abrirías de más.</div>
+<p><b>Reto:</b> quita <code>monitoring</code> de la regla, súbelo y mira en Grafana cómo se cortan las métricas de la calculadora. Después regrésalo.</p>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="mesh" data-step><h2>17. Service mesh y mapa de servicios</h2><p class="mut">Tiempo estimado: 60 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Un <b>service mesh</b> es una capa que se encarga de la comunicación entre servicios: la cifra, comprueba la identidad de cada uno y la mide, sin cambiar el código. El <b>service map</b> es el dibujo de esa comunicación.</dd><dt>Imagínalo así</dt><dd>Meseros propios que llevan los mensajes entre estaciones, en sobre cerrado y con identificación. El mapa es verlos desde arriba: quién le habla a quién y cuánto.</dd><dt>En este proyecto</dt><dd><b>Istio</b> pone los meseros y <b>Kiali</b> dibuja el mapa: Traefik, las cuatro operaciones y la base de datos.</dd><dt>En las empresas</dt><dd>Se usa cuando hay decenas o cientos de servicios. Con cuatro no hace falta; aquí es para aprender el concepto.</dd></dl></div><h3>Manos a la obra</h3>
+<p><b>Objetivo:</b> cifrar la comunicación entre servicios sin tocar el código y verla dibujada en un mapa.</p>
+<p>Usamos Istio en modo <b>ambient</b>: un solo intermediario por nodo (<code>ztunnel</code>), en lugar de uno al lado de cada pod. Gasta mucha menos memoria. Este paso es el más pesado y el último: si la memoria ya está justa, déjalo para otro día.</p>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Haz espacio: pausa los logs y mira la memoria</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl scale statefulset loki -n monitoring --replicas=0
+kubectl scale deployment alloy -n monitoring --replicas=0
+free -h</pre></div>
+<details class="cmd file" data-file="mesh/istiod.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>mesh/istiod.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">profile: ambient
+global: {platform: minikube}
+resources:
+  requests: {cpu: 25m, memory: 192Mi}
+  limits: {memory: 512Mi}</pre></details>
+<details class="cmd file" data-file="mesh/cni.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>mesh/cni.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">profile: ambient
+global: {platform: minikube}
+resources:
+  requests: {cpu: 10m, memory: 48Mi}
+  limits: {memory: 192Mi}</pre></details>
+<details class="cmd file" data-file="mesh/ztunnel.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>mesh/ztunnel.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">global: {platform: minikube}
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {memory: 256Mi}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Instala Istio</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+REPO=https://blob.istio.io/istio-release/charts; V=1.32.2
+helm upgrade --install istio-base base --repo $REPO --version $V -n istio-system --create-namespace --wait
+helm upgrade --install istiod istiod --repo $REPO --version $V -n istio-system -f mesh/istiod.yaml --wait
+helm upgrade --install istio-cni cni --repo $REPO --version $V -n istio-system -f mesh/cni.yaml --wait
+helm upgrade --install ztunnel ztunnel --repo $REPO --version $V -n istio-system -f mesh/ztunnel.yaml --wait
+kubectl get pods -n istio-system</pre></div>
+<details class="cmd file" data-file="chart/templates/networkpolicy-mesh.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>chart/templates/networkpolicy-mesh.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.mesh.enabled }}
+# Istio carries the encrypted traffic between pods on port 15008.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mesh
+spec:
+  podSelector:
+    matchLabels: {app: calculator}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traefik}
+      ports:
+        - {protocol: TCP, port: 15008}
+    # Address that Istio gives to the health checks of the node.
+    - from:
+        - ipBlock: {cidr: 169.254.7.127/32}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: calculator-data}
+          podSelector:
+            matchLabels: {app: postgres}
+      ports:
+        - {protocol: TCP, port: 15008}
+{{- end }}</pre></details>
+<details class="cmd file" data-file="database/templates/networkpolicy-mesh.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>database/templates/networkpolicy-mesh.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">{{- if .Values.mesh.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-mesh
+spec:
+  podSelector:
+    matchLabels: {app: postgres}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: calculator}
+          podSelector:
+            matchLabels: {app: calculator}
+      ports:
+        - {protocol: TCP, port: 15008}
+{{- end }}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Abre en las políticas de red el puerto que usa Istio</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+sed -i '/^mesh:/{n;s/false/true/}' chart/values.yaml database/values.yaml
+helm lint chart database
+git add chart database &amp;&amp; git commit -m "Allow the service mesh port" &amp;&amp; git push origin HEAD:main
+kubectl get networkpolicy -A -w</pre></div>
+<div class="box"><b>Por qué:</b> Las políticas se suman: una regla nueva abre algo más sin tocar las anteriores.</div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Cuando aparezcan allow-mesh y postgres-mesh, mete los servicios al mesh</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl label namespace calculator calculator-data traefik istio.io/dataplane-mode=ambient --overwrite
+sleep 10
+for op in add sub mul div; do curl -s -X POST http://$LB/api/v1/$op -H 'Content-Type: application/json' -d '{"a": 10, "b": 4}'; echo; done</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Comprueba que viaja con identidad</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl logs -n istio-system ds/ztunnel --tail=50 | grep -o 'src.identity="[^"]*"\|dst.identity="[^"]*"' | sort | uniq -c</pre></div>
+<div class="box"><b>Comprueba:</b> Las cuatro operaciones responden y ves identidades <code>spiffe://cluster.local/ns/calculator/...</code>. Eso significa que cada lado mostró su certificado y el tráfico va cifrado.</div>
+<div class="box hint"><b>Pista:</b> Si dejan de responder, saca los servicios del mesh con <code>kubectl label namespace calculator calculator-data traefik istio.io/dataplane-mode-</code> y vuelven a como estaban. Después revisa las políticas.</div>
+<details class="cmd file" data-file="mesh/monitors.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>mesh/monitors.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0">apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels: {app: ztunnel}
+  podMetricsEndpoints:
+    - {port: ztunnel-stats, path: /metrics, interval: 15s}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: istiod
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels: {app: istiod}
+  endpoints:
+    - {port: http-monitoring, interval: 30s}</pre></details>
+<details class="cmd file" data-file="mesh/kiali.yaml"><summary class="bar"><span class="tag">ARCHIVO LISTO</span><b><code>mesh/kiali.yaml</code></b></summary><div class="fbar"><button type="button">Copiar</button></div><pre tabindex="0"># Without login: it is reachable only through the local tunnel.
+auth: {strategy: anonymous}
+deployment:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+external_services:
+  prometheus:
+    url: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+  grafana: {enabled: false}
+  tracing: {enabled: false}</pre></details>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Envía las medidas de Istio a Prometheus e instala Kiali</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+kubectl apply -f mesh/monitors.yaml
+helm upgrade --install monitoring kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
+  --version 96.14.0 -n monitoring -f platform/monitoring.yaml --wait --timeout 10m
+helm upgrade --install kiali kiali-server --repo https://kiali.org/helm-charts --version 2.36.1 \
+  -n istio-system -f mesh/kiali.yaml --wait</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 1: abre Kiali</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl port-forward -n istio-system svc/kiali 20001:20001</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Terminal 2: tráfico constante durante unos 5 minutos</b><button type="button">Copiar</button></div>
+<pre tabindex="0">for i in $(seq 600); do for op in add sub mul div; do curl -s -o /dev/null -X POST http://$LB/api/v1/$op -H 'Content-Type: application/json' -d '{"a": 10, "b": 4}'; done; sleep 0.5; done</pre></div>
+<p>Abre <code>http://localhost:20001/kiali</code>, entra a <b>Traffic Graph</b> y elige los namespaces <code>traefik</code>, <code>calculator</code> y <code>calculator-data</code>. En <b>Display</b> activa <b>Traffic Animation</b> y <b>Security</b>.</p>
+<div class="box"><b>Comprueba:</b> Después de un minuto ves Traefik hacia las cuatro operaciones, y de ellas a PostgreSQL.</div>
+<div class="box"><b>Por qué:</b> Las líneas aparecen como TCP, no como HTTP, porque <code>ztunnel</code> cifra y mide la conexión, pero no lee la petición. Para ver códigos HTTP haría falta otra pieza (un <i>waypoint</i>), que no cabe bien en 8 GB.</div>
+<div class="tbl"><table><thead><tr><th></th><th>NetworkPolicy</th><th>Service mesh</th></tr></thead><tbody><tr><td>Pregunta</td><td>¿Desde dónde vienes?</td><td>¿Quién eres?</td></tr><tr><td>Se basa en</td><td>Etiquetas, IP y puertos</td><td>Certificados</td></tr><tr><td>Cifra</td><td>No</td><td>Sí</td></tr><tr><td>Costo</td><td>Casi nada</td><td>Memoria, CPU y más piezas</td></tr></tbody></table></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Al terminar, reactiva los logs</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl scale statefulset loki -n monitoring --replicas=1
+kubectl scale deployment alloy -n monitoring --replicas=1</pre></div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="rutina" data-step><h2>18. Rutina diaria y cierre</h2><p class="mut">Tiempo estimado: 10 minutos</p><div class="ctx"><h3>Antes de empezar</h3><dl><dt>Qué es</dt><dd>Apagar en orden y guardar en Git evita sorpresas.</dd><dt>Imagínalo así</dt><dd>Cerrar el restaurante: guardar las recetas, apagar las estufas y poner llave.</dd><dt>En este proyecto</dt><dd>Lo que está en Git se puede reconstruir. Lo que solo está en la instancia se pierde si la borras.</dd><dt>En las empresas</dt><dd>La regla general: si no está en Git, no existe.</dd></dl></div><h3>Manos a la obra</h3>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Al encender la instancia otro día</b><button type="button">Copiar</button></div>
+<pre tabindex="0">minikube start
+kubectl get pods -A
+source ~/.bashrc; echo "Balanceador: $LB"</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Abre todo de una vez (Ctrl+C lo cierra)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">(
+trap 'kill 0' INT
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80 &amp;
+kubectl port-forward -n argocd svc/argocd-server 8080:443 &amp;
+kubectl port-forward -n istio-system svc/kiali 20001:20001 &amp;
+wait
+)</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Revisa si te quedó algún cambio sin guardar en Git</b><button type="button">Copiar</button></div>
+<pre tabindex="0">cd ~/calc
+git status --short
+git diff</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Antes de irte</b><button type="button">Copiar</button></div>
+<pre tabindex="0">minikube stop
+sudo shutdown -h now</pre></div>
+<div class="cmd"><div class="bar"><span class="tag pc">TU PC</span><b>Confirma que quedó apagada</b><button type="button">Copiar</button></div>
+<pre tabindex="0">aws ec2 describe-instances --profile <span data-v="profile">mi-perfil-dev</span> --region us-east-2 --instance-ids <span data-v="instance">ID_DE_LA_INSTANCIA</span> --query "Reservations[0].Instances[0].State.Name" --output text</pre></div>
+<div class="box"><b>Comprueba:</b> Dice <code>stopped</code>. Apagada solo pagas el disco.</div>
+<div class="foot"><label><input type="checkbox"> Paso listo</label><label>Minutos reales <input type="number" min="0"></label></div></section>
+
+<section id="ayuda"><h2>Si algo falla</h2>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Qué pasa con un pod (cambia el nombre y el namespace)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">kubectl get pods -A | grep -v Running
+kubectl describe pod NOMBRE -n NAMESPACE | tail -20
+kubectl logs NOMBRE -n NAMESPACE --previous</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Quién usa la memoria</b><button type="button">Copiar</button></div>
+<pre tabindex="0">free -h
+kubectl top pods -A --sort-by=memory | head</pre></div>
+<div class="cmd"><div class="bar"><span class="tag ec2">INSTANCIA</span><b>Empezar el clúster de cero (borra también la base de datos)</b><button type="button">Copiar</button></div>
+<pre tabindex="0">minikube delete</pre></div>
+<p>Copia el error completo y anota en qué paso ocurrió; con eso se busca la causa.</p></section>
+</main></div>
+<script>
+const S={get(k){try{return localStorage.getItem('mk-'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('mk-'+k,v)}catch(e){}}};
+for(const k of ['profile','instance']){const i=document.getElementById('v-'+k);const f=()=>document.querySelectorAll('[data-v='+k+']').forEach(s=>s.textContent=i.value.trim()||(k=='profile'?'mi-perfil-dev':'ID_DE_LA_INSTANCIA'));i.value=S.get(k);f();i.addEventListener('input',()=>{S.set(k,i.value.trim());f()})}
+function old(t){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}
+document.querySelectorAll('.cmd button').forEach(b=>b.addEventListener('click',async()=>{const t=b.closest('.cmd').querySelector('pre').textContent+'\n';let ok=true;try{await navigator.clipboard.writeText(t)}catch(e){ok=old(t)}b.textContent=ok?'Copiado':'Selecciona y copia';setTimeout(()=>b.textContent='Copiar',1500)}));
+const steps=[...document.querySelectorAll('section[data-step]')];
+function upd(){let d=0,r=0;steps.forEach(s=>{const c=s.querySelector('[type=checkbox]').checked;d+=c;r+=+s.querySelector('[type=number]').value||0;document.querySelector('nav a[href="#'+s.id+'"]').classList.toggle('done',c)});document.getElementById('prog').textContent=d+' de '+steps.length+' pasos listos';document.getElementById('real').textContent=r?'Tu tiempo real hasta ahora: '+Math.floor(r/60)+' h '+r%60+' min.':''}
+steps.forEach(s=>{const c=s.querySelector('[type=checkbox]'),n=s.querySelector('[type=number]');c.checked=S.get('d-'+s.id)=='1';n.value=S.get('t-'+s.id);c.addEventListener('change',()=>{S.set('d-'+s.id,c.checked?'1':'');upd()});n.addEventListener('input',()=>{S.set('t-'+s.id,n.value);upd()})});upd();
+</script></body></html>

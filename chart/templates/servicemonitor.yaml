@@ -1,0 +1,11 @@
+{{- if .Values.metrics.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: calculator
+spec:
+  selector:
+    matchLabels: {app: calculator}
+  endpoints:
+    - {port: http, path: /metrics, interval: 15s}
+{{- end }}

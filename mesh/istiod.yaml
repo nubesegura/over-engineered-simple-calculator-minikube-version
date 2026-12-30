@@ -1,0 +1,5 @@
+profile: ambient
+global: {platform: minikube}
+resources:
+  requests: {cpu: 25m, memory: 192Mi}
+  limits: {memory: 512Mi}

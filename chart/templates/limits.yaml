@@ -1,0 +1,19 @@
+{{- if .Values.limits.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: calculator
+spec:
+  hard: {pods: "24", requests.cpu: 1200m, requests.memory: 2Gi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: calculator
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 25m, memory: 32Mi}
+      default: {cpu: 100m, memory: 64Mi}
+      max: {cpu: 500m, memory: 512Mi}
+{{- end }}

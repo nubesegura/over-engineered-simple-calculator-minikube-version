@@ -1,0 +1,24 @@
+apiVersion: karpenter.kwok.sh/v1alpha1
+kind: KWOKNodeClass
+metadata:
+  name: simulated
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: simulated
+spec:
+  template:
+    spec:
+      # Only pods that accept this mark can use the simulated nodes.
+      taints:
+        - {key: simulated, value: "true", effect: NoSchedule}
+      requirements:
+        - {key: karpenter.kwok.sh/instance-cpu, operator: In, values: ["2", "4"]}
+        - {key: karpenter.sh/capacity-type, operator: In, values: [on-demand]}
+        - {key: kubernetes.io/os, operator: In, values: [linux]}
+      nodeClassRef: {group: karpenter.kwok.sh, kind: KWOKNodeClass, name: simulated}
+  limits: {cpu: 20}
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s

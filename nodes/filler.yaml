@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filler
+  namespace: demo-nodes
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: filler}
+  template:
+    metadata:
+      labels: {app: filler}
+    spec:
+      tolerations:
+        - {key: simulated, operator: Equal, value: "true", effect: NoSchedule}
+      nodeSelector: {karpenter.sh/nodepool: simulated}
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: {cpu: "1", memory: 256Mi}

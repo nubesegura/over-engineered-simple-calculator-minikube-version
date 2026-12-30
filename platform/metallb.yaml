@@ -1,0 +1,12 @@
+frrk8s: {enabled: false}
+controller:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+speaker:
+  # minikube marks its only node as excluded from load balancers; announce the address anyway.
+  ignoreExcludeLB: true
+  frr: {enabled: false}
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

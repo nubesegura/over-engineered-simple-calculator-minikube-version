@@ -1,0 +1,26 @@
+# Features are off at the start. Each step of the tutorial turns one on.
+metrics:
+  enabled: false
+limits:
+  enabled: false
+database:
+  enabled: false
+  host: postgres.calculator-data.svc
+  secretName: calculator-db
+networkPolicy:
+  enabled: false
+mesh:
+  enabled: false
+
+image:
+  repository: calculator
+  tag: "0.1.0"
+operations: [add, sub, mul, div]
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 100m, memory: 128Mi}
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 4
+  cpuTargetUtilization: 50
+  scaleDownStabilizationSeconds: 60

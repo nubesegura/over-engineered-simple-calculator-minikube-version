@@ -1,0 +1,12 @@
+# Runtime dependencies, pinned with == (transitives included).
+# starlette+uvicorn: HTTP server; psycopg+binary: PostgreSQL; prometheus-client: /metrics.
+anyio==4.15.1
+click==8.5.0
+h11==0.16.0
+idna==3.20
+prometheus-client==0.27.0
+psycopg-binary==3.3.6
+psycopg==3.3.6
+starlette==1.7.0
+typing_extensions==4.16.0
+uvicorn==0.54.0

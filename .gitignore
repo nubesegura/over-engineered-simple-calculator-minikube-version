@@ -1,0 +1,8 @@
+specs/
+ai-related-docs/
+.claude/
+.env
+*.pem
+*.key
+__pycache__/
+.venv/
